@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Builds the unsigned APK with the plain Android tools and checks the rules: ./build.sh out.apk
-# The code is compiled against the library of Android 1.1, so nothing newer can slip in (only Speech needs 1.6).
+# The code is compiled against the library of Android 1.1, so nothing newer can slip in (only Speech and Voice need 1.6).
 set -euo pipefail
 cd "$(dirname "$0")"; OUT=$(realpath -m "${1:-ninedarter-legacy-unsigned.apk}"); W=$(mktemp -d); S=${ANDROID_HOME:?}
 BT=$(ls -d "$S"/build-tools/3[5-9].* | grep -v rc | sort -V | tail -1); JAR=$S/platforms/android-35/android.jar; C="${CACHE:-$HOME/.cache/nd-legacy}"; mkdir -p "$C"
@@ -11,8 +11,8 @@ P=src/com/renstek/ninedarter/legacy
 javac -nowarn --release 11 -d "$W/t" $P/{Darts,X01,Cricket,Bot}.java test/com/renstek/ninedarter/legacy/Cases.java
 java -cp "$W/t" com.renstek.ninedarter.legacy.Cases test/cases.txt
 J="javac -nowarn -Xlint:-options -encoding UTF-8 -source 8 -target 8"
-$J -bootclasspath "$C/1.6_r03.jar" -d "$W/sp" $P/Speech.java
-$J -bootclasspath "$C/1.1_r1.jar:$BT/core-lambda-stubs.jar" -cp "$W/sp" -d "$W/cls" $(ls $P/*.java | grep -v Speech); cp -r "$W/sp/." "$W/cls/"
+$J -bootclasspath "$C/1.6_r03.jar" -d "$W/sp" $P/Speech.java $P/Voice.java
+$J -bootclasspath "$C/1.1_r1.jar:$BT/core-lambda-stubs.jar" -cp "$W/sp" -d "$W/cls" $(ls $P/*.java | grep -v "Speech\|Voice"); cp -r "$W/sp/." "$W/cls/"
 "$BT/aapt2" compile --dir res -o "$W/res.zip"
 "$BT/aapt2" link -I "$JAR" --manifest AndroidManifest.xml --min-sdk-version 2 --target-sdk-version 19 --version-code $((a * 100 + b * 10 + c)) --version-name "$V" -o "$W/app.apk" "$W/res.zip"
 "$BT/d8" --release --min-api 1 --lib "$JAR" --output "$W" $(find "$W/cls" -name '*.class')

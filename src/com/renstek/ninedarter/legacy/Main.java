@@ -41,12 +41,6 @@ public final class Main extends Activity implements Panel.Pages {
   @Override protected void onResume() { super.onResume(); if (page == GAME) bots(); }
   @Override protected void onPause() { super.onPause(); clock.removeCallbacks(bot); waiting = false; }
   @Override protected void onDestroy() { super.onDestroy(); if (speech != null) Voice.close(speech); }
-  /** Older phones do not have the speech classes: they are only touched from here. */
-  private static final class Voice {
-    static Object open(Context c) { return new Speech(c); }
-    static void say(Object s, String t, String lang) { ((Speech) s).say(t, lang); }
-    static void close(Object s) { ((Speech) s).close(); }
-  }
   @SuppressWarnings("deprecation") private void voice() {
     if (speech == null && set.optBoolean("voice", true) && Integer.parseInt(Build.VERSION.SDK) >= 4) try { speech = Voice.open(this); } catch (Throwable e) { speech = null; }
   }
@@ -188,10 +182,10 @@ public final class Main extends Activity implements Panel.Pages {
     if (match.type == 0) { X01 x = match.x; X01.Visit last = x.legEnded ? x.legs.get(x.legs.size() - 1).visits.get(x.legs.get(x.legs.size() - 1).visits.size() - 1) : x.last(p);
       if (last.bust) say("Bust"); else if (x.legEnded) say(x.finished ? t("Oyun bitti, kazanan " + match.name(x.winner), "Game shot and the match, " + match.name(x.winner)) : t("Leg " + match.name(p), "Game shot, " + match.name(p))); else say(turkish() && last.score == 180 ? "Yüz seksen!" : last.score == 0 ? t("Sıfır", "No score") : String.valueOf(last.score));
     } else if (match.legEnded()) say(t("Leg ", "Game shot, ") + match.name(p));
-    if (match.finished()) { finish(); return; }
+    if (match.finished()) { over(); return; }
     saveMatch(); v.refresh(); bots();
   }
-  private void finish() {
+  private void over() {
     buzz(300); JSONArray l = new JSONArray(); try { l.put(match.save()); } catch (JSONException e) { /* only numbers and names */ } for (int i = 0; i < history.length() && i < KEEP - 1; i++) l.put(history.opt(i)); history = l; save("history", l.toString());
     shown = match; match = null; saveMatch(); go(RESULT);
   }
