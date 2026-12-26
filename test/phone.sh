@@ -23,7 +23,7 @@ image.sysdir.1=${IMG#sdk/}/
 hw.lcd.density=$D
 hw.ramSize=$([ $W -gt 1000 ] && echo 768 || echo 256)
 vm.heapSize=48
-hw.keyboard=yes
+hw.keyboard=$([ $W -lt $H ] && echo no || echo yes)
 hw.dPad=yes
 hw.mainKeys=yes
 hw.gpu.enabled=no
@@ -42,7 +42,7 @@ hw.lcd.density=$D
 hw.lcd.width=$W
 hw.lcd.height=$H
 hw.ramSize=768
-hw.keyboard=yes
+hw.keyboard=$([ $W -lt $H ] && echo no || echo yes)
 hw.dPad=yes
 hw.mainKeys=yes
 E
@@ -58,20 +58,24 @@ echo "phone: Android $(sh getprop ro.build.version.release) api $(sh getprop ro.
 shot() { # screencap since 4.0, before that the memory of the screen
   if [ -n "$I" ] && [ "$I" -ge 15 ]; then sh "screencap -p /data/local/tmp/s.png"; timeout 60 $A pull /data/local/tmp/s.png "$O/$N-$1.png" > /dev/null 2>&1
   else sh "cat /dev/graphics/fb0 > /data/local/tmp/fb"; timeout 60 $A pull /data/local/tmp/fb fb.raw > /dev/null 2>&1; [ -s fb.raw ] && { ls -l fb.raw | awk '{print "screen bytes " $5}'; node "$HERE/shot.mjs" fb.raw $W $H "$O/$N-$1.png"; }; fi; }
-key() { for k in "$@"; do sh input keyevent $k > /dev/null; done; sleep 2; }
+key() { for k in "$@"; do sh input keyevent $k > /dev/null; done; sleep 3; }
 P=com.renstek.ninedarter.legacy; R=0; ok() { if [ "$2" = 1 ]; then echo "ok   $1"; else echo "FAIL $1"; R=1; fi; }
 sh "logcat -c"; key 82 4
 for i in 1 2 3; do sh rm /data/local/tmp/a.apk > /dev/null; timeout 200 $A push "$APK" /data/local/tmp/a.apk 2>&1 | tail -1; T=$(timeout 240 $A shell pm install -r /data/local/tmp/a.apk | tr -d '\r'); echo "$T" | tail -3; echo "$T" | grep -q Success && break; sleep 15; done
 ok "installs with the signature of the project" "$(echo "$T" | grep -c Success)"
 sh am start -n $P/.Main; sleep 12; shot 1-home
-key 66; shot 2-setup
-key 66; shot 3-game
-key 8 15 7 66; key 8 15 7 66; shot 4-game            # 180 180 (digits 1 8 0)
-key 8 11 8 66; sleep 2; shot 5-finish; key 66; sleep 4 # 141: finished with three darts
-key 8 15 7 66; key 8 15 7 66; key 8 11 8 66; sleep 5; shot 6-result
-key 4; shot 7-home
-key 20 22 66; shot 8-cricket; key 66; key 66; shot 9-cricket; key 4; key 4
-sleep 3; sh am start -n $P/.Main > /dev/null; sleep 6; shot a-again
+key 66; key 20 20 66 66; shot 2-setup                # X01 against a bot of level 1
+key 66; sleep 3; shot 3-game
+visit() { key "$@"; sleep 5; }
+visit 8 15 7 66; visit 8 15 7 66; shot 4-game          # 180 180
+visit 8 11 8 66; shot 5-leg                            # 141: finished with three darts, the bot begins the next leg
+visit 8 15 7 66; visit 8 15 7 66; visit 8 11 8 66; shot 6-result
+key 4; sleep 2; shot 7-home
+key 20 22 66; key 20 20 66 66; key 66; sleep 3         # Cricket against a bot
+key 66; sleep 5; key 66; sleep 5; shot 8-cricket
+key 4; sleep 2; sh am start -n $P/.Main > /dev/null; sleep 6; shot 9-again
+key 20 20 20 20 66; key 20 66; key 20 22 66; shot a-settings   # Turkish and light
+key 4; key 66; sleep 5; shot b-light
 ok "app is running" "$(sh ps | grep -c $P)"
 sh "logcat -d" > "$O/$N.log"; grep -E "FATAL|AndroidRuntime.*(Exception|Error)|VerifyError|VFY.*renstek|ANR in $P" "$O/$N.log" | head -12
 ok "no crash" "$([ "$(grep -E 'E/AndroidRuntime' "$O/$N.log" | grep -cE 'renstek|FATAL|Uncaught')" = 0 ] && echo 1)"

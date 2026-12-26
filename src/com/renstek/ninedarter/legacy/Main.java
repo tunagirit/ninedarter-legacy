@@ -250,7 +250,7 @@ public final class Main extends Activity implements Panel.Pages {
   private void cricket(float w, float h) {
     gameBar(w); boolean wide = w > h, me = mine(); Cricket c = match.c.preview(darts, thrown); int n = match.count(); float kw = wide ? Math.min(w * 0.48f, 400) : w, kx = w - kw, kh = wide ? h - 42 : Math.min(h * 0.42f, 260), ky = h - kh;
     // the board: the first half of the players left of the numbers, the others right
-    float aw = (wide ? kx : w) - 10, ah = (wide ? h : ky) - 46, hh = Math.min(52, ah * 0.22f), rh = (ah - hh) / 7, nw = Math.min(54, aw / (n + 1)), pw = (aw - nw) / Math.max(2, n); int left = Math.max(1, n / 2); float nx = 5 + left * pw;
+    float aw = (wide ? kx : w) - 10, ah = (wide ? h : ky) - 46, hh = Math.min(52, ah * 0.22f), rh = (ah - hh) / 7, nw = Math.min(54, aw / (n + 1)), pw = (aw - nw) / n; int left = Math.max(1, n / 2); float nx = 5 + left * pw;
     for (int i = 0; i < n; i++) {
       float cx = i < left ? 5 + i * pw : nx + nw + (i - left) * pw; boolean on = i == match.c.side; int hue = match.hue(i);
       Panel.Box b = v.add(cx + 1, 42, pw - 2, ah, "", 0, on ? Look.player(hue) : Look.low, 0, F | (on ? Panel.RING : 0), null); b.radius = 14; int fg = on ? Look.onPlayer(hue) : Look.on;
