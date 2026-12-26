@@ -62,8 +62,7 @@ boot() { # starts the phone and installs the app
 shot() { # 2.3, 4.0 and 4.1: the emulator (black from inside the phone), 4.4: screencap, the others: the memory of the screen
   if [ -n "$I" ] && [ "$I" -le 16 ]; then rm -rf scr; mkdir scr; timeout 30 $A emu screenrecord screenshot "$K/scr" > /dev/null; mv scr/*.png "$O/$N-$1.png"
   elif [ -n "$I" ] && [ "$I" -ge 15 ]; then sh "screencap -p /data/local/tmp/s.png"; timeout 60 $A pull /data/local/tmp/s.png "$O/$N-$1.png" > /dev/null 2>&1
-  else sh "cat /dev/graphics/fb0 > /data/local/tmp/fb"; timeout 60 $A pull /data/local/tmp/fb fb.raw > /dev/null 2>&1; [ -s fb.raw ] && { ls -l fb.raw | awk '{print "screen bytes " $5}'; PAN=$(sh cat /sys/class/graphics/fb0/pan | cut -d, -f2) node "$HERE/shot.mjs" fb.raw $W $H "$O/$N-$1.png"; }; fi; pr $1; }
-pr() { echo "@@ $N-$1"; base64 -w 8000 "$O/$N-$1.png"; echo "@@"; } # TEMP
+  else sh "cat /dev/graphics/fb0 > /data/local/tmp/fb"; timeout 60 $A pull /data/local/tmp/fb fb.raw > /dev/null 2>&1; [ -s fb.raw ] && { ls -l fb.raw | awk '{print "screen bytes " $5}'; PAN=$(sh cat /sys/class/graphics/fb0/pan | cut -d, -f2) node "$HERE/shot.mjs" fb.raw $W $H "$O/$N-$1.png"; }; fi; }
 key() { for k in "$@"; do sh input keyevent $k > /dev/null; done; sleep 3; }
 # A finger: the phone's own command since 4.1, before that the emulator; the one of 2017 only knows raw events. Android 2.2 stands upright on the wide screen.
 at() { node "$HERE/where.mjs" $W $H $D $([ $N = 3.2-tablet ] && echo 1 || echo 0) $1 $([ $N = 2.2-tablet ] && echo 1 || echo 0); }
@@ -103,5 +102,7 @@ saved
 node "$HERE/saved.mjs" "$O/$N.xml" || R=1
 ok "app is running" "$(sh ps | grep -c $P)"
 sh "logcat -d" > "$O/$N.log"; grep -E "FATAL|AndroidRuntime.*(Exception|Error)|VerifyError|VFY.*renstek|ANR in $P" "$O/$N.log" | head -12
+grep -E "Displayed.*(activity|cmp=)? *$P|Displayed .*$P" "$O/$N.log" | sed 's/.*Displayed/time to the first page:/'
+[ $N = 2.3 ] && grep -nE "renstek|TextToSpeech|TTS|dalvikvm.*DexOpt|SurfaceFlinger|dropping" "$O/$N.log" | cut -c1-200 | tail -60 # TEMP
 ok "no crash" "$([ "$(grep -E 'E/AndroidRuntime' "$O/$N.log" | grep -cE 'renstek|FATAL|Uncaught')" = 0 ] && echo 1)"
 [ $R = 0 ] && echo "ALL OK $N" || echo "FAILED $N"; kill $EP 2>/dev/null; exit $R
