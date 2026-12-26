@@ -42,7 +42,7 @@ final class X01 {
     Visit v = new Visit(); v.p = side; v.before = remaining[side];
     if (a[0] == 1) {
       Eval e = evaluate(v.before, a, 1, a.length, in, out, opened[side]);
-      opened[side] = e.opened; v.score = e.score; v.bust = e.bust; v.checkout = e.checkout; v.used = e.used; v.dbl = e.dbl;
+      opened[side] = e.opened; v.score = e.score; v.bust = e.bust; v.checkout = e.checkout; v.used = e.bust ? 3 : e.used; v.dbl = e.dbl;
     } else {
       int after = v.before - a[1];
       v.bust = after < 0 || after == 1 && out != Darts.STRAIGHT; v.checkout = !v.bust && after == 0;

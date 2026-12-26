@@ -40,13 +40,12 @@ final class Bot {
   }
   static int[] action(int[] d, int count) { int[] a = new int[count + 1]; a[0] = 1; System.arraycopy(d, 0, a, 1, count); return a; }
 
-  /** A bust is handed in like a typed one, as too many points: it counts three darts for everybody. */
   static int[] x01(X01 s, int level) {
     int[] d = new int[3]; int before = s.remaining[s.side], rem = before, i = 0; boolean first = s.opened[s.side], opened = first;
     while (i < 3) {
       int t = target(rem, 3 - i, s.in, s.out, opened);
       d[i++] = throwAt(t, Darts.m(t) == 2 || Darts.n(t) == 25 ? DOUBLES[level - 1] : SPREAD[level - 1]);
-      X01.Eval e = X01.evaluate(before, d, 0, i, s.in, s.out, first); if (e.bust) return new int[] { 0, before + 1, 0, e.dbl }; if (e.checkout) break;
+      X01.Eval e = X01.evaluate(before, d, 0, i, s.in, s.out, first); if (e.bust || e.checkout) break;
       rem = before - e.score; opened = e.opened;
     }
     return action(d, i);
