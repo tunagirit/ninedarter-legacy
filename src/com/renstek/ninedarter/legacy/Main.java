@@ -13,6 +13,8 @@ import android.view.KeyEvent;
 import android.view.Window;
 import android.view.WindowManager;
 import android.widget.EditText;
+import java.net.URLDecoder;
+import java.net.URLEncoder;
 import java.util.Locale;
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -34,7 +36,7 @@ public final class Main extends Activity implements Panel.Pages {
   @Override public void onCreate(Bundle b) {
     super.onCreate(b); requestWindowFeature(Window.FEATURE_NO_TITLE);
     store = getSharedPreferences("ninedarter", 0); set = object("settings"); people = array("people"); history = array("history");
-    try { match = store.contains("match") ? Match.load(new JSONObject(store.getString("match", ""))) : null; } catch (Exception e) { match = null; }
+    try { match = store.contains("match") ? Match.load(new JSONObject(text("match", ""))) : null; } catch (Exception e) { match = null; }
     if (match != null && match.finished()) match = null;
     look(); v = new Panel(this, this); setContentView(v); v.requestFocus(); voice();
   }
@@ -47,9 +49,11 @@ public final class Main extends Activity implements Panel.Pages {
   private void say(String t) { if (speech != null && set.optBoolean("voice", true)) Voice.say(speech, t, turkish() ? "tr" : "en"); }
   private void buzz(int ms) { if (set.optBoolean("buzz", true)) try { ((Vibrator) getSystemService(VIBRATOR_SERVICE)).vibrate(ms); } catch (Exception e) { /* no motor */ } }
 
-  private JSONObject object(String k) { try { return new JSONObject(store.getString(k, "{}")); } catch (JSONException e) { return new JSONObject(); } }
-  private JSONArray array(String k) { try { return new JSONArray(store.getString(k, "[]")); } catch (JSONException e) { return new JSONArray(); } }
-  private void save(String k, String text) { SharedPreferences.Editor e = store.edit(); if (text == null) e.remove(k); else e.putString(k, text); e.commit(); }
+  private JSONObject object(String k) { try { return new JSONObject(text(k, "{}")); } catch (JSONException e) { return new JSONObject(); } }
+  private JSONArray array(String k) { try { return new JSONArray(text(k, "[]")); } catch (JSONException e) { return new JSONArray(); } }
+  /** Android 1.1 doubles the quotation marks of what it stores and cannot read it again, so everything is written without signs like that. */
+  @SuppressWarnings("deprecation") private String text(String k, String none) { return store.contains(k) ? URLDecoder.decode(store.getString(k, "")) : none; }
+  @SuppressWarnings("deprecation") private void save(String k, String text) { SharedPreferences.Editor e = store.edit(); if (text == null) e.remove(k); else e.putString(k, URLEncoder.encode(text)); e.commit(); }
   private void option(String k, Object x) { try { set.put(k, x); } catch (JSONException e) { return; } save("settings", set.toString()); look(); v.refresh(); }
   private void saveMatch() { try { save("match", match == null ? null : match.save().toString()); } catch (JSONException e) { /* only numbers and names */ } }
   private void look() { Look.set(set.optInt("hue", 50), set.optBoolean("dark", true)); }
@@ -159,7 +163,7 @@ public final class Main extends Activity implements Panel.Pages {
       String s = e.getText().toString().trim(); if (s.length() == 0 || playing(s)) return;
       if (k < 0) draft.players.put(person(s, freeHue(), 0)); else try { draft.player(k).put("name", s); } catch (JSONException x) { return; }
       v.refresh();
-    }).show();
+    }).show(); e.requestFocus(); // Android 3 starts on a button
   }
   private void level(final int k) {
     final int[] lv = { 1, 3, 5, 7, 9, 11 }; String[] l = new String[6]; Runnable[] r = new Runnable[6];

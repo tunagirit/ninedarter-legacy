@@ -1,6 +1,6 @@
 // What the app has saved after the test: node saved.mjs ninedarter.xml, or after one step of it: node saved.mjs ninedarter.xml step
 import fs from 'node:fs';
-const xml = fs.readFileSync(process.argv[2], 'utf8'), get = (k) => { const m = new RegExp(`<string name="${k}">([^<]*)<`).exec(xml); return m && JSON.parse(m[1].replace(/&quot;/g, '"').replace(/&#(\d+);/g, (_, n) => String.fromCharCode(n)).replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&apos;/g, "'").replace(/&amp;/g, '&')); };
+const xml = fs.readFileSync(process.argv[2], 'utf8'), get = (k) => { const m = new RegExp(`<string name="${k}">([^<]*)<`).exec(xml); return m && JSON.parse(decodeURIComponent(m[1].replace(/\+/g, ' ')).replace(/&quot;/g, '"').replace(/&#(\d+);/g, (_, n) => String.fromCharCode(n)).replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&apos;/g, "'").replace(/&amp;/g, '&')); };
 let bad = 0; const ok = (n, v, more = '') => { console.log(`${v ? 'ok  ' : 'FAIL'} ${n} ${more}`); if (!v) bad++; };
 const step = process.argv[3];
 if (step) {

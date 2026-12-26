@@ -1,5 +1,5 @@
-// Where a button is on the screen of a test phone, in pixels: node where.mjs width height dpi tablet(0|1) name. The sums are those of Panel.java and Main.java.
-const [, , W, H, D, tab, name] = process.argv, d = D / 160, up = +tab ? 0 : 25 * d, vh = H - (+tab ? 48 : 25) * d; // the bar of Android: on top, on Android 3 tablets below
+// Where a button is on the screen of a test phone, in pixels: node where.mjs width height dpi tablet(0|1) name turned(0|1). The sums are those of Panel.java and Main.java.
+const [, , W0, H0, D, tab, name, turned] = process.argv, [W, H] = +turned ? [H0, W0] : [W0, H0], d = D / 160, up = +tab ? 0 : 25 * d, vh = H - (+tab ? 48 : 25) * d; // the bar of Android: on top, on Android 3 tablets below
 const u = d * Math.max(0.7, Math.min(1.7, Math.min(+W, vh * 1.12) / d / 320)), w = W / u, h = vh / u, wide = w > h;
 const m = Math.max(12, (w - 760) / 2), two = w > 560, cw = two ? (w - 2 * m - 16) / 2 : w - 2 * m;
 const x01 = () => { const kh = wide ? h - 42 : Math.min(h * 0.56, 330), dh = Math.min(44, kh * 0.17); return h - kh + dh + 10 + (kh - dh - 30) / 5 * 0.4; };
@@ -10,4 +10,5 @@ const [x, y] = {
   start: () => [w / 2, h - 30], undo: () => [w - 89, 21], hundred: () => [w - 20, x01()], ok: () => [w - 40, h - 20],
   treble: () => cricket(2, 0), double: () => cricket(1, 0), n20: () => cricket(0, 1), n19: () => cricket(1, 1), bull: () => cricket(1, 3),
 }[name]();
-console.log(Math.round(x * u), Math.round(y * u + up));
+const px = Math.round(x * u), py = Math.round(y * u + up); // turned: the app stands upright on a wide screen, its top is at the right
+console.log(...(+turned ? [W0 - py, px] : [px, py]));
