@@ -7,7 +7,6 @@ import android.content.SharedPreferences;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
-import android.os.IBinder;
 import android.os.Vibrator;
 import android.text.InputFilter;
 import android.view.KeyEvent;
@@ -167,12 +166,7 @@ public final class Main extends Activity implements Panel.Pages {
     };
     final AlertDialog d = new AlertDialog.Builder(this).setTitle(t("Oyuncunun adı", "Name of the player")).setView(e).setNegativeButton(t("Vazgeç", "Cancel"), null).setPositiveButton(t("Tamam", "OK"), (x, i) -> done.run()).show();
     e.setOnKeyListener((x, code, event) -> { if (code != KeyEvent.KEYCODE_ENTER) return false; if (event.getAction() == KeyEvent.ACTION_DOWN) { d.dismiss(); done.run(); } return true; });
-    d.setOnDismissListener(x -> clock.postDelayed(() -> closeKeyboard(), 300));
     clock.postDelayed(() -> e.requestFocus(), 250); // Android 3 and 4.0 start on a button, once the window is there
-  }
-  /** Some old keyboards stay over the page after the question. Android 1.1 has no keyboard on the screen and not this class. */
-  private void closeKeyboard() {
-    try { Object m = getSystemService("input_method"); m.getClass().getMethod("hideSoftInputFromWindow", IBinder.class, int.class).invoke(m, v.getWindowToken(), Integer.valueOf(0)); } catch (Exception e) { /* nothing to close */ }
   }
   private void level(final int k) {
     final int[] lv = { 1, 3, 5, 7, 9, 11 }; String[] l = new String[6]; Runnable[] r = new Runnable[6];
