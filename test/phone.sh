@@ -32,7 +32,7 @@ skin.path=${W}x$H
 E
   cp "$IMG/userdata.img" avd/p.avd/ 2>/dev/null; export ANDROID_HOME=$K/sdk ANDROID_SDK_ROOT=$K/sdk; E="$K/sdk/tools/emulator -avd p -engine classic -no-window -no-audio -no-boot-anim -skin ${W}x$H -memory $([ $W -gt 1000 ] && echo 768 || echo 256)"
 else
-  yes | "$S"/cmdline-tools/latest/bin/sdkmanager --install "system-images;android-$I;default;x86" emulator > sdkm.log 2>&1 || { tail -5 sdkm.log; echo "FAIL no image"; exit 1; }
+  yes | "$S"/cmdline-tools/latest/bin/sdkmanager --install "system-images;android-$I;default;x86" emulator > sdkm.log 2>&1; [ -f "$S/system-images/android-$I/default/x86/system.img" ] || { tail -5 sdkm.log; echo "FAIL no image"; exit 1; }
   sed -i "s/android-10/android-$I/" avd/p.ini
   cat > avd/p.avd/config.ini <<E
 abi.type=x86
