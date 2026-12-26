@@ -16,6 +16,6 @@ Her değişiklikte Google'ın eski telefon öykünücülerinde: Android 1.1, 1.5
 Gerçek bir Android 2.3 telefonda da denendi, iyi çalışıyor.
 Denenmedi: öteki sürümlerde gerçek telefon, Android 1.0 (öykünücüsü yok), ses ve titreşimin kendisi.
 
-On every change, on Google's emulators of the phones above: installing, 501 and Cricket against a bot, keys and touch, a typed name, undo, a match that goes on after the app was closed, Turkish and the light look; turning a phone sideways only on 4.4. Also tried on a real phone with Android 2.3, where it works well. Not tried: real phones with the other versions, Android 1.0 (no emulator), the sound and the vibration themselves.
+On every change, on the computer: the rules against the Rust version, and the pages with a stand-in for Android ([Pages.java](test/com/renstek/ninedarter/legacy/Pages.java)). Then on Google's emulators of the phones above: installing, 501 and Cricket against a bot, keys and touch, a typed name, undo, a match that goes on after the app was closed, Turkish and the light look; turning a phone sideways only on 4.4. Also tried on a real phone with Android 2.3, where it works well. Not tried: real phones with the other versions, Android 1.0 (no emulator), the sound and the vibration themselves.
 
 Derleme / build: `./build.sh out.apk` (JDK 17, Android SDK). Kurallar `test/cases.txt` ile asıl uygulamanın Rust kurallarına karşı sınanır.

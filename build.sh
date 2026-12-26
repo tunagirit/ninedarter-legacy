@@ -11,6 +11,9 @@ mkdir -p "$W/t" "$W/cls" "$W/sp"
 P=src/com/renstek/ninedarter/legacy
 javac -nowarn --release 11 -d "$W/t" $P/{Darts,X01,Cricket,Bot}.java test/com/renstek/ninedarter/legacy/Cases.java
 java -cp "$W/t" com.renstek.ninedarter.legacy.Cases test/cases.txt
+# the real pages on a small stand-in for Android (test/fake; android-json.jar is its JSON code from Maven, Apache 2.0), used like a person does
+mkdir "$W/pg"; javac -nowarn -Xlint:-options -encoding UTF-8 -d "$W/pg" -cp "test/android-json.jar:$JAR" $(find test/fake -name '*.java') $P/*.java test/com/renstek/ninedarter/legacy/Pages.java
+java -cp "$W/pg:test/android-json.jar:$JAR" com.renstek.ninedarter.legacy.Pages
 J="javac -nowarn -Xlint:-options -encoding UTF-8 -source 8 -target 8"
 $J -bootclasspath "$C/1.6_r03.jar" -d "$W/sp" $P/Speech.java $P/Voice.java
 $J -bootclasspath "$C/1.1_r1.jar:$BT/core-lambda-stubs.jar" -cp "$W/sp" -d "$W/cls" $(ls $P/*.java | grep -v "Speech\|Voice"); cp -r "$W/sp/." "$W/cls/"

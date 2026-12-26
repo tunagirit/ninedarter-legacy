@@ -24,14 +24,17 @@ class Panel extends View {
   /** One unit: like a pixel of a 320 pixel wide phone. */
   float u = 1; float width, height, top, bottom, scroll; // top / bottom: what stays while the rest scrolls
   private final Pages pages; private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG); private final RectF r = new RectF(); private final Path path = new Path();
-  private final float density; private float end, downX, downY, downScroll; private Box down; private boolean moving, dirty = true; private int focus = -1;
+  private final float density; private float end, downX, downY, downScroll; private Box down; private boolean moving, dirty = true, unseen = true; private int focus = -1;
   private VelocityTracker speed; private final Scroller glide;
 
   Panel(Context c, Pages pages) {
     super(c); this.pages = pages; density = getResources().getDisplayMetrics().density; glide = new Scroller(c);
     setFocusable(true); setFocusableInTouchMode(true);
   }
-  void refresh() { dirty = true; invalidate(); }
+  /** Something else is shown now: a finger that comes before it was drawn meant the old buttons and is ignored. */
+  void refresh() { unseen = true; update(); }
+  /** Other texts, but every button stays where it is: fast typing goes on without waiting for the screen. */
+  void update() { dirty = true; invalidate(); }
   void toTop() { scroll = 0; focus = -1; glide.forceFinished(true); refresh(); }
 
   Box add(float x, float y, float w, float h, String text, float size, int bg, int fg, int flags, Runnable act) {
@@ -50,7 +53,7 @@ class Panel extends View {
   private float limit() { return Math.max(0, end - bottom); }
 
   @Override protected void onDraw(Canvas c) {
-    if (dirty) layoutBoxes();
+    if (dirty) layoutBoxes(); unseen = false;
     if (glide.computeScrollOffset()) { scroll = Math.max(0, Math.min(limit(), glide.getCurrY() / u)); invalidate(); }
     c.drawColor(Look.surface); c.save(); c.scale(u, u);
     c.save(); c.clipRect(0, top, width, bottom); c.translate(0, -scroll);
@@ -116,7 +119,7 @@ class Panel extends View {
   @Override public boolean onTouchEvent(MotionEvent e) {
     float x = e.getX() / u, y = e.getY() / u; if (speed == null) speed = VelocityTracker.obtain(); speed.addMovement(e);
     switch (e.getAction()) {
-      case MotionEvent.ACTION_DOWN: glide.forceFinished(true); focus = -1; downX = x; downY = y; downScroll = scroll; moving = false; down = dirty ? null : at(x, y); break;
+      case MotionEvent.ACTION_DOWN: glide.forceFinished(true); focus = -1; downX = x; downY = y; downScroll = scroll; moving = false; if (dirty && !unseen) layoutBoxes(); down = unseen ? null : at(x, y); break;
       case MotionEvent.ACTION_MOVE:
         if (!moving && Math.abs(y - downY) * u > ViewConfiguration.getTouchSlop() * 1.5f && limit() > 0 && downY > top && downY < bottom) moving = true;
         if (moving) scroll = Math.max(0, Math.min(limit(), downScroll + downY - y)); else if (down != null && at(x, y) != down) down = null; else return true;
