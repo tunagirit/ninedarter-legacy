@@ -102,7 +102,6 @@ saved
 node "$HERE/saved.mjs" "$O/$N.xml" || R=1
 ok "app is running" "$(sh ps | grep -c $P)"
 sh "logcat -d" > "$O/$N.log"; grep -E "FATAL|AndroidRuntime.*(Exception|Error)|VerifyError|VFY.*renstek|ANR in $P" "$O/$N.log" | head -12
-grep -E "Displayed.*(activity|cmp=)? *$P|Displayed .*$P" "$O/$N.log" | sed 's/.*Displayed/time to the first page:/'
-[ $N = 2.3 ] && grep -nE "renstek|TextToSpeech|TTS|dalvikvm.*DexOpt|SurfaceFlinger|dropping" "$O/$N.log" | cut -c1-200 | tail -60 # TEMP
+grep -E "Displayed.*$P" "$O/$N.log" | sed 's/.*Displayed/time to the first page:/'
 ok "no crash" "$([ "$(grep -E 'E/AndroidRuntime' "$O/$N.log" | grep -cE 'renstek|FATAL|Uncaught')" = 0 ] && echo 1)"
 [ $R = 0 ] && echo "ALL OK $N" || echo "FAILED $N"; kill $EP 2>/dev/null; exit $R
