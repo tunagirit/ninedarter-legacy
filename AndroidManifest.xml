@@ -4,7 +4,7 @@
   <supports-screens android:smallScreens="true" android:normalScreens="true" android:largeScreens="true" android:xlargeScreens="true" android:anyDensity="true" />
   <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
   <application android:label="ninedarter" android:icon="@drawable/icon" android:theme="@android:style/Theme.NoTitleBar">
-    <activity android:name=".Main" android:exported="true" android:configChanges="orientation|keyboard|keyboardHidden|screenSize|smallestScreenSize|screenLayout" android:windowSoftInputMode="adjustPan">
+    <activity android:name=".Main" android:exported="true" android:configChanges="orientation|keyboard|keyboardHidden|screenSize|smallestScreenSize|screenLayout" android:windowSoftInputMode="adjustPan|stateAlwaysHidden">
       <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
     </activity>
   </application>

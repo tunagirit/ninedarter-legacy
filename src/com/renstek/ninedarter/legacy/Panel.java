@@ -16,7 +16,7 @@ import java.util.ArrayList;
 
 /** Draws the whole app: a list of boxes with text, a part of them scrolls. Works with a finger, a trackball, arrow keys and a keyboard. */
 class Panel extends View {
-  static final int LEFT = 1, BOLD = 2, FIXED = 4, TOP = 8, ROUND = 16, SHAPE = 32, BACK = 64, MARK = 128, LOGO = 256, RING = 512;
+  static final int LEFT = 1, BOLD = 2, FIXED = 4, TOP = 8, ROUND = 16, SHAPE = 32, BACK = 64, MARK = 128, LOGO = 256, RING = 512, UP = 1024;
   static final class Box { float x, y, w, h, size, radius; String text = "", sub; int bg, fg, flags, mark; Runnable act; }
   interface Pages { void build(float w, float h); void key(int digit); boolean back(); }
 
@@ -72,6 +72,7 @@ class Panel extends View {
     p.setColor(b.fg);
     float cx = b.x + b.w / 2, cy = b.y + b.h / 2;
     if ((b.flags & BACK) != 0) { line(c, cx + 7, cy, cx - 7, cy, 2.5f); line(c, cx - 7, cy, cx - 1, cy - 6, 2.5f); line(c, cx - 7, cy, cx - 1, cy + 6, 2.5f); return; }
+    if ((b.flags & UP) != 0) { line(c, cx, cy + 7, cx, cy - 7, 2); line(c, cx, cy - 7, cx - 5, cy - 2, 2); line(c, cx, cy - 7, cx + 5, cy - 2, 2); return; }
     if ((b.flags & LOGO) != 0) { logo(c, cx, cy, Math.min(b.w, b.h) / 2); return; }
     if ((b.flags & MARK) != 0) { // cricket: / X and a circle around it
       float s = Math.min(b.w, b.h) * 0.27f, t = Math.max(2, s / 3.5f);
@@ -132,29 +133,42 @@ class Panel extends View {
 
   // ---------- keys ----------
   @Override public boolean onKeyDown(int code, KeyEvent e) {
-    if (code >= KeyEvent.KEYCODE_0 && code <= KeyEvent.KEYCODE_9) { pages.key(code - KeyEvent.KEYCODE_0); return true; }
+    if (code >= KeyEvent.KEYCODE_0 && code <= KeyEvent.KEYCODE_9) { focus = -1; pages.key(code - KeyEvent.KEYCODE_0); return true; } // typing: enter is OK again
     if (code == KeyEvent.KEYCODE_DEL) { pages.key(-1); return true; }
     int dx = code == KeyEvent.KEYCODE_DPAD_LEFT ? -1 : code == KeyEvent.KEYCODE_DPAD_RIGHT ? 1 : 0, dy = code == KeyEvent.KEYCODE_DPAD_UP ? -1 : code == KeyEvent.KEYCODE_DPAD_DOWN ? 1 : 0;
     if (dx != 0 || dy != 0) { move(dx, dy); return true; }
     if (code == KeyEvent.KEYCODE_ENTER || code == KeyEvent.KEYCODE_DPAD_CENTER) { if (focus >= 0 && focus < boxes.size() && boxes.get(focus).act != null) boxes.get(focus).act.run(); else pages.key(-2); return true; }
     return super.onKeyDown(code, e);
   }
+  /** To the next button that way: first what lies straight ahead on the page, then anything (the buttons that stay at the edge come last). */
   private void move(int dx, int dy) {
     if (dirty) layoutBoxes();
-    Box f = focus >= 0 && focus < boxes.size() ? boxes.get(focus) : null; float fx = f == null ? width / 2 : f.x + f.w / 2, fy = f == null ? top - 1 : screenY(f) + f.h / 2, best = 1e9f; int to = -1;
-    for (int i = 0; i < boxes.size(); i++) {
-      Box b = boxes.get(i); if (b.act == null || i == focus || (covered && (b.flags & FIXED) == 0)) continue;
-      float x = b.x + b.w / 2 - fx, y = screenY(b) + b.h / 2 - fy, along = x * dx + y * dy, side = Math.abs(x * dy) + Math.abs(y * dx);
-      if (f == null ? along * dy < 0 : along < 4) continue;
-      float cost = along + side * 2.5f; if (cost < best) { best = cost; to = i; }
+    Box f = focus >= cover && focus < boxes.size() ? boxes.get(focus) : null; int to = f == null && dy >= 0 ? first() : -1;
+    float fx = f == null ? width / 2 : f.x + f.w / 2, fy = f == null ? top - 1 : screenY(f) + f.h / 2, fw = f == null ? 0 : f.w, fh = f == null ? 0 : f.h;
+    for (int k = f != null && (f.flags & FIXED) == 0 && dy != 0 ? 0 : 1; k < 2 && to < 0; k++) {
+      float best = 1e9f;
+      for (int i = cover; i < boxes.size(); i++) {
+        Box b = boxes.get(i); if (b.act == null || i == focus) continue;
+        float x = b.x + b.w / 2 - fx, y = screenY(b) + b.h / 2 - fy, along = x * dx + y * dy, side = dy != 0 ? Math.abs(x) : Math.abs(y), gap = Math.max(0, side - (dy != 0 ? b.w + fw : b.h + fh) / 2);
+        if (along < 4 || (gap > 0 && (k == 0 || (dx != 0 && f != null))) || (k == 0 && (b.flags & FIXED) != 0)) continue;
+        float cost = along + gap * 2.5f + side * 0.05f; if (cost < best) { best = cost; to = i; }
+      }
     }
     if (to < 0) return;
     focus = to; Box b = boxes.get(to);
     if ((b.flags & FIXED) == 0) { if (b.y - scroll < top + 8) scroll = b.y - top - 8; if (b.y + b.h - scroll > bottom - 8) scroll = b.y + b.h - bottom + 8; scroll = Math.max(0, Math.min(limit(), scroll)); }
     invalidate();
   }
-  /** Set by the pages while a question lies on top. */
-  boolean covered;
+  /** Where the keys start: the first answer of a question, else the first button of the page that can be seen, else the first of all. */
+  private int first() {
+    int to = -1, any = -1; for (int i = cover; i < boxes.size(); i++) {
+      Box b = boxes.get(i); if (b.act == null) continue; if (cover > 0) return i; if (any < 0) any = i;
+      if ((b.flags & FIXED) == 0 && screenY(b) + b.h / 2 > top && (to < 0 || b.y < boxes.get(to).y)) to = i;
+    }
+    return to < 0 ? any : to;
+  }
+  /** Set by the pages while a question lies on top: the boxes before this one are out of reach. */
+  int cover;
   void unfocus() { focus = -1; }
   private float screenY(Box b) { return (b.flags & FIXED) != 0 ? b.y : b.y - scroll; }
 }
