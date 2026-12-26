@@ -57,26 +57,43 @@ for i in $(seq 1 100); do P=$(sh ps); echo "$P" | grep -q android.process.acore 
 echo "phone: Android $(sh getprop ro.build.version.release) api $(sh getprop ro.build.version.sdk), started after $((i * 4)) s"; sleep 25
 shot() { # screencap since 4.0, before that the memory of the screen
   if [ -n "$I" ] && [ "$I" -ge 15 ]; then sh "screencap -p /data/local/tmp/s.png"; timeout 60 $A pull /data/local/tmp/s.png "$O/$N-$1.png" > /dev/null 2>&1
-  else sh "cat /dev/graphics/fb0 > /data/local/tmp/fb"; timeout 60 $A pull /data/local/tmp/fb fb.raw > /dev/null 2>&1; [ -s fb.raw ] && { ls -l fb.raw | awk '{print "screen bytes " $5}'; PAN=$(sh cat /sys/class/graphics/fb0/pan | cut -d, -f2) node "$HERE/shot.mjs" fb.raw $W $H "$O/$N-$1.png"; }; fi; }
+  else sh "cat /dev/graphics/fb0 > /data/local/tmp/fb"; timeout 60 $A pull /data/local/tmp/fb fb.raw > /dev/null 2>&1; [ -s fb.raw ] && { ls -l fb.raw | awk '{print "screen bytes " $5}'; PAN=$(sh cat /sys/class/graphics/fb0/pan | cut -d, -f2) node "$HERE/shot.mjs" fb.raw $W $H "$O/$N-$1.png"; }; fi; pr $1; }
+pr() { echo "@@ $N-$1"; base64 -w 8000 "$O/$N-$1.png"; echo "@@"; } # TEMP
 key() { for k in "$@"; do sh input keyevent $k > /dev/null; done; sleep 3; }
+# A finger: the phone's own command since 4.1, before that the mouse of the emulator
+at() { node "$HERE/where.mjs" $W $H $D $([ $N = 3.2-tablet ] && echo 1 || echo 0) $1; }
+mouse() { timeout 20 $A emu event mouse $1 $2 0 $3 2>&1 | grep -v OK; }
+tap() { for t in "$@"; do local p=($(at $t)); if [ -n "$I" ] && [ "$I" -ge 16 ]; then sh input tap ${p[*]}; else mouse ${p[*]} 1; sleep 0.2; mouse ${p[*]} 0; fi; sleep 1.5; done; sleep 2; }
+swipe() { local a=($(at low)) b=($(at high)) i; if [ -n "$I" ] && [ "$I" -ge 16 ]; then sh input swipe ${a[*]} ${b[*]}; else for i in 0 1 2 3 4 5 6 7 8; do mouse ${a[0]} $((a[1] + (b[1] - a[1]) * i / 8)) 1; done; mouse ${b[*]} 0; fi; sleep 3; }
 P=com.renstek.ninedarter.legacy; R=0; ok() { if [ "$2" = 1 ]; then echo "ok   $1"; else echo "FAIL $1"; R=1; fi; }
 sh "logcat -c"; key 82 4
 for i in 1 2 3; do sh rm /data/local/tmp/a.apk > /dev/null; timeout 200 $A push "$APK" /data/local/tmp/a.apk 2>&1 | tail -1; T=$(timeout 240 $A shell pm install -r /data/local/tmp/a.apk | tr -d '\r'); echo "$T" | tail -3; echo "$T" | grep -q Success && break; sleep 15; done
 ok "installs with the signature of the project" "$(echo "$T" | grep -c Success)"
-sh am start -n $P/.Main; sleep 12; shot 1-home
-key 66; key 20; shot 2a; key 20; shot 2b; key 66; shot 2c; key 66; shot 2-setup                # X01 against a bot of level 1
-key 66; sleep 3; shot 3-game
+timeout 20 $A root > /dev/null 2>&1; sleep 5; timeout 60 $A wait-for-device # to read what the app saves
+open() { sh am start -n $P/.Main > /dev/null; sleep ${1:-8}; }
+saved() { for i in 1 2 3; do sh "cat /data/data/$P/shared_prefs/ninedarter.xml" > "$O/$N.xml"; grep -q '</map>' "$O/$N.xml" && break; sleep 3; done; }
+step() { saved; node "$HERE/saved.mjs" "$O/$N.xml" $1 || R=1; }
 visit() { key "$@"; sleep 5; }
-visit 8 15 7 66; visit 8 15 7 66; shot 4-game          # 180 180
-visit 8 11 8 66; shot 5-leg                            # 141: finished with three darts, the bot begins the next leg
+open 12; shot 1-home
+key 66 20 20; shot 2a-focus; key 66; shot 2b-question; key 66; shot 2c-setup   # X01 against a bot of level 1
+key 66; shot 3-game
+visit 8 15 7 66; step thrown; key 20 22 66; step undone                # undo with the keys
+visit 8 15 7 66; visit 8 15 7 66; shot 4-game                                  # 180 180
+key 8 11 9 66; shot 4-bust; sleep 4                                            # 142 of 141
+visit 8 11 8 66; shot 5-leg                                                    # 141: finished with three darts, the bot begins the next leg
 visit 8 15 7 66; visit 8 15 7 66; visit 8 11 8 66; shot 6-result
-key 4; sleep 2; shot 7-home
-key 20 22 66; key 20 20 66 66; key 66; sleep 3         # Cricket against a bot
-key 66; sleep 5; key 66; sleep 5; shot 8-cricket
-key 4; sleep 2; sh am start -n $P/.Main > /dev/null; sleep 6; shot 9-again
-key 20 20 20 20 66; key 20 66; key 20 22 66; shot a-settings   # Turkish and light
-key 4; key 66; sleep 5; shot b-light
-sh "cat /data/data/$P/shared_prefs/ninedarter.xml" > "$O/$N.xml"; [ -s "$O/$N.xml" ] || { timeout 20 $A root > /dev/null 2>&1; sleep 4; sh "cat /data/data/$P/shared_prefs/ninedarter.xml" > "$O/$N.xml"; }
+key 4; key 66                                                                  # X01 again, with a third player and a finger
+key 20 20 20 21 66; sh input text Ada; sleep 2; shot 7-name; key 20 $([ -n "$I" ] && [ "$I" -ge 14 ] && echo 22 || echo 21) 23; shot 7-three
+swipe; tap legs3; shot 7-legs; tap start; step name; step swipe
+tap hundred; sleep 4; step tap; tap undo; sleep 2; step undone; tap hundred; sleep 4; shot 7-tap
+sh kill $(sh ps | grep $P | awk '{print $2}'); sleep 4; ok "app is closed" "$([ -z "$(sh ps | grep $P)" ] && echo 1)"
+open; shot 8-again; key 66; key 13 7 66; step killed                           # continue: 60
+key 4; key 20 20 22 66; key 20 20 66 66; key 66; shot 8-drop; key 66; sleep 2; shot 9-cricket   # Cricket against a bot, the running match is dropped
+tap treble n20 double n19 bull; sleep 4; step cricket; shot 9-marks
+key 66; sleep 5; key 66; sleep 5
+key 4; key 20 20 20 20 66; key 20 66; key 20 22 66; shot a-settings            # Turkish and light
+key 4; key 66; sleep 3; shot b-cricket; key 4; key 20 20 20 66; shot c-history; key 20 66; shot d-result; key 4 66
+saved
 node "$HERE/saved.mjs" "$O/$N.xml" || R=1
 ok "app is running" "$(sh ps | grep -c $P)"
 sh "logcat -d" > "$O/$N.log"; grep -E "FATAL|AndroidRuntime.*(Exception|Error)|VerifyError|VFY.*renstek|ANR in $P" "$O/$N.log" | head -12

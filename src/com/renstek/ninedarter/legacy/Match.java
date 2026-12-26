@@ -33,8 +33,9 @@ final class Match {
   /** Takes the last visit back; visits of the computer after it too, so a person is up again. */
   boolean undo() {
     if (actions.size() == 0) return false;
+    boolean person = false; for (int i = 0; i < count(); i++) person |= bot(i) == 0;
     actions.remove(actions.size() - 1); replay();
-    while (actions.size() > 0 && bot(side()) > 0) { actions.remove(actions.size() - 1); replay(); }
+    while (person && actions.size() > 0 && bot(side()) > 0) { actions.remove(actions.size() - 1); replay(); }
     return true;
   }
   String title() { return type == 0 ? String.valueOf(start) : "Cricket"; }
@@ -44,8 +45,10 @@ final class Match {
     for (int i = 0; i < actions.size(); i++) { JSONArray a = new JSONArray(); int[] v = actions.get(i); for (int j = 0; j < v.length; j++) a.put(v[j]); l.put(a); }
     return new JSONObject().put("type", type).put("start", start).put("in", in).put("out", out).put("legs", legs).put("scoring", scoring).put("first", first).put("date", date).put("players", players).put("actions", l);
   }
+  /** Every match has its own list, or a new player in the next one would also get into the old one. */
+  static JSONArray copy(JSONArray l) throws JSONException { return new JSONArray(l.toString()); }
   static Match load(JSONObject o) throws JSONException {
-    Match m = new Match(); m.type = o.getInt("type"); m.start = o.getInt("start"); m.in = o.getInt("in"); m.out = o.getInt("out"); m.legs = o.getInt("legs"); m.scoring = o.getInt("scoring"); m.first = o.getInt("first"); m.date = o.getLong("date"); m.players = o.getJSONArray("players");
+    Match m = new Match(); m.type = o.getInt("type"); m.start = o.getInt("start"); m.in = o.getInt("in"); m.out = o.getInt("out"); m.legs = o.getInt("legs"); m.scoring = o.getInt("scoring"); m.first = o.getInt("first"); m.date = o.getLong("date"); m.players = copy(o.getJSONArray("players"));
     JSONArray l = o.getJSONArray("actions");
     for (int i = 0; i < l.length(); i++) { JSONArray a = l.getJSONArray(i); int[] v = new int[a.length()]; for (int j = 0; j < v.length; j++) v[j] = a.getInt(j); m.actions.add(v); }
     m.replay(); return m;

@@ -73,7 +73,7 @@ public final class Main extends Activity implements Panel.Pages {
 
   // ---------- pages ----------
   public void build(float w, float h) {
-    v.covered = question != null;
+    v.cover = 0;
     switch (page) { case SETUP: setup(w, h); break; case GAME: if (match.type == 0) x01(w, h); else cricket(w, h); break; case RESULT: case STATS: result(w, h); break; case HISTORY: history(w, h); break; case SETTINGS: settings(w, h); break; default: home(w, h); }
     if (question != null) question(w, h);
   }
@@ -83,6 +83,7 @@ public final class Main extends Activity implements Panel.Pages {
     v.add(54, 5, w - 60, 38, title, 19, 0, Look.on, F | L | B, null);
   }
   private void question(float w, float h) {
+    v.cover = v.boxes.size();
     v.add(0, 0, w, h, "", 0, 0xb0000000, 0, F, null).radius = 0;
     int n = ask.length; float bw = Math.min(w - 24, 320), rh = Math.min(46, (h - 70) / n - 6), bh = 58 + n * (rh + 6), x = (w - bw) / 2, y = (h - bh) / 2;
     v.add(x, y, bw, bh, "", 0, Look.low, 0, F, null); v.add(x + 14, y + 8, bw - 28, 38, question, 17, 0, Look.on, F | B, null);
@@ -106,7 +107,7 @@ public final class Main extends Activity implements Panel.Pages {
   // ---------- a new match ----------
   private void start(int type) {
     draft = new Match(); draft.type = type; JSONObject o = set.optJSONObject("last" + type);
-    if (o != null) { draft.start = o.optInt("start", 501); draft.in = o.optInt("in"); draft.out = o.optInt("out", 1); draft.legs = o.optInt("legs", 2); draft.scoring = o.optInt("scoring", 1); if (o.optJSONArray("players") != null) draft.players = o.optJSONArray("players"); }
+    if (o != null) { draft.start = o.optInt("start", 501); draft.in = o.optInt("in"); draft.out = o.optInt("out", 1); draft.legs = o.optInt("legs", 2); draft.scoring = o.optInt("scoring", 1); if (o.optJSONArray("players") != null) try { draft.players = Match.copy(o.optJSONArray("players")); } catch (JSONException e) { /* starts with one player */ } }
     if (draft.count() == 0) draft.players.put(person(t("Oyuncu 1", "Player 1"), 50, 0)); go(SETUP);
   }
   private static JSONObject person(String name, int hue, int bot) { try { return new JSONObject().put("name", name).put("hue", hue).put("bot", bot); } catch (JSONException e) { throw new RuntimeException(e.toString()); } }
@@ -124,7 +125,7 @@ public final class Main extends Activity implements Panel.Pages {
       final int k = i; int hue = draft.hue(i);
       v.add(m, y, 40, 40, draft.bot(i) > 0 ? "B" + draft.bot(i) : first(draft.name(i)), 17, Look.player(hue), Look.onPlayer(hue), Panel.SHAPE | B, null);
       v.add(m + 46, y, cw - 46 - (draft.count() > 1 ? 88 : 0), 40, draft.name(i), 16, Look.low, Look.on, L, draft.bot(i) > 0 ? () -> level(k) : () -> name(k));
-      if (draft.count() > 1) { v.add(m + cw - 82, y, 38, 40, "\u2191", 18, Look.high, Look.on, 0, () -> swap(k)); v.add(m + cw - 40, y, 40, 40, "\u00d7", 20, Look.high, Look.error, 0, () -> remove(k)); }
+      if (draft.count() > 1) { v.add(m + cw - 82, y, 38, 40, "", 0, Look.high, Look.on, Panel.UP, () -> swap(k)); v.add(m + cw - 40, y, 40, 40, "\u00d7", 20, Look.high, Look.error, 0, () -> remove(k)); }
       y += 46;
     }
     if (draft.count() < MOST) { float half = (cw - 8) / 2; v.add(m, y, half, 42, t("+ Oyuncu", "+ Player"), 15, Look.secondaryC, Look.onSecondaryC, B, () -> choose()); v.add(m + half + 8, y, half, 42, "+ Bot", 15, Look.secondaryC, Look.onSecondaryC, B, () -> level(-1)); y += 52; }
@@ -212,7 +213,11 @@ public final class Main extends Activity implements Panel.Pages {
     for (int i = 0; i < n; i++) {
       float cx = ax + i % cols * (cw + 5), cy = ay + i / cols * (ch + 5); boolean on = i == x.side; int hue = match.hue(i), bg = on ? Look.player(hue) : Look.low, fg = on ? Look.onPlayer(hue) : Look.on; X01.Visit l = x.last(i);
       Panel.Box b = v.add(cx, cy, cw, ch, "", 0, bg, fg, F | (on ? Panel.RING : 0), null); b.radius = Math.min(18, ch / 3);
-      float s = Math.min(ch * (ch < 80 ? 0.5f : 0.42f), Math.min(cw * 0.36f, 92)), nh = Math.min(22, ch * 0.28f);
+      if (ch < 54) { // many players on a small screen: the name beside the score
+        v.add(cx + 8, cy + 2, cw * 0.5f, ch * 0.54f, match.name(i), 13, 0, fg, F | L | B, null); v.add(cx + 8, cy + ch * 0.52f, cw * 0.5f, ch * 0.4f, "Leg " + x.legsWon[i], 10, 0, fg, F | L, null);
+        v.add(cx + cw * 0.54f, cy, cw * 0.44f, ch, String.valueOf(x.remaining[i]), Math.min(30, ch * 0.66f), 0, fg, F | B, null); continue;
+      }
+      float s = Math.min(ch * (ch > 62 ? ch < 90 ? 0.4f : 0.42f : 0.5f), Math.min(cw * 0.36f, 92)), nh = Math.min(22, ch * 0.28f);
       v.add(cx + 9, cy + 3, cw - 46, nh, match.name(i), Math.min(14, nh * 0.8f), 0, fg, F | L | B, null); v.add(cx + cw - 38, cy + 3, 30, nh, String.valueOf(x.legsWon[i]), Math.min(15, nh * 0.85f), 0, fg, F | B, null);
       boolean foot = ch > 62; v.add(cx + 4, cy + nh, cw - 8, ch - nh - (foot ? 22 : 2), String.valueOf(x.remaining[i]), s, 0, fg, F | B, null);
       if (foot) { int[] route = on && x.remaining[i] <= 180 && x.opened[i] ? Darts.route(x.remaining[i], 3, x.out) : null; String f = route == null ? "" : labels(route); if (route == null) f = "\u00d8 " + one(X01.avg(x.stats(i))) + (l == null ? "" : "  ·  " + (l.bust ? "Bust" : String.valueOf(l.score))); v.add(cx + 6, cy + ch - 23, cw - 12, 19, f, 13, 0, route != null ? Look.primary : fg, F | (route != null ? B : 0), null); }
@@ -225,7 +230,7 @@ public final class Main extends Activity implements Panel.Pages {
     fy += bh * 0.8f + g; bh = (ky + kh - fy - 4 * g) / 4; float ts = Math.min(24, bh * 0.55f);
     for (int i = 0; i < 12; i++) {
       final int d = i < 9 ? i + 1 : i == 9 ? -1 : i == 10 ? 0 : -2; boolean ok = d == -2;
-      v.add(kx + 5 + i % 3 * (bw + g), fy + i / 3 * (bh + g), bw, bh, d == -1 ? "\u2190" : ok ? "OK" : String.valueOf(d), ts, ok ? Look.primary : d == -1 ? Look.highest : Look.high, ok ? Look.onPrimary : Look.on, F | B, me ? () -> key(d) : null);
+      v.add(kx + 5 + i % 3 * (bw + g), fy + i / 3 * (bh + g), bw, bh, ok ? "OK" : String.valueOf(d), ts, ok ? Look.primary : d == -1 ? Look.highest : Look.high, ok ? Look.onPrimary : Look.on, F | B | (d == -1 ? Panel.BACK : 0), me ? () -> key(d) : null);
     }
   }
   private static String labels(int[] r) { StringBuffer s = new StringBuffer(); for (int i = 0; i < r.length; i++) s.append(i > 0 ? "  " : "").append(Darts.label(r[i])); return s.toString(); }
@@ -254,12 +259,13 @@ public final class Main extends Activity implements Panel.Pages {
     for (int i = 0; i < n; i++) {
       float cx = i < left ? 5 + i * pw : nx + nw + (i - left) * pw; boolean on = i == match.c.side; int hue = match.hue(i);
       Panel.Box b = v.add(cx + 1, 42, pw - 2, ah, "", 0, on ? Look.player(hue) : Look.low, 0, F | (on ? Panel.RING : 0), null); b.radius = 14; int fg = on ? Look.onPlayer(hue) : Look.on;
-      v.add(cx + 5, 43, pw - 10, hh * 0.42f, match.name(i) + (match.legs > 1 ? "  " + match.c.legsWon[i] : ""), Math.min(13, hh * 0.32f), 0, fg, F, null); v.add(cx + 5, 43 + hh * 0.38f, pw - 10, hh * 0.6f, match.scoring == Cricket.NONE ? closed(c, i) + "/7" : String.valueOf(c.points[i]), Math.min(24, hh * 0.5f), 0, fg, F | B, null);
+      boolean slim = pw < 66; String who = !slim ? match.name(i) : match.bot(i) > 0 ? "B" + match.bot(i) : match.name(i).substring(0, Math.min(pw < 44 ? 3 : 4, match.name(i).length())); float side = slim ? 0 : 5;
+      v.add(cx + side, 43, pw - 2 * side, hh * 0.42f, who + (match.legs > 1 ? "  " + match.c.legsWon[i] : ""), Math.min(13, hh * 0.32f), 0, fg, F, null); v.add(cx + 5, 43 + hh * 0.38f, pw - 10, hh * 0.6f, match.scoring == Cricket.NONE ? closed(c, i) + "/7" : String.valueOf(c.points[i]), Math.min(24, hh * 0.5f), 0, fg, F | B, null);
       for (int k = 0; k < 7; k++) v.add(cx, 42 + hh + k * rh, pw, rh - 1, "", 0, 0, on ? Look.onPlayer(hue) : Look.primary, F | Panel.MARK, null).mark = c.marks[i][k];
     }
     for (int k = 0; k < 7; k++) { boolean dead = !c.someOpen(-1, k); v.add(nx + 2, 42 + hh + k * rh, nw - 4, rh - 1, k == 6 ? "Bull" : String.valueOf(Cricket.TARGETS[k]), Math.min(17, rh * 0.62f), 0, dead ? Look.outline : Look.on, F | B, null); }
     // keys: the kind, then the number
-    float g = 5, y = ky + g, dh = Math.min(38, kh * 0.17f), bh = (kh - dh - 5 * g) / 4 , dw = (kw - 10 - 3 * g) / 4; if (wide) bh = Math.min(bh, 74);
+    float g = 5, y = ky + g, dh = Math.min(38, kh * 0.17f), bh = (kh - dh - 6 * g) / 4, dw = (kw - 10 - 3 * g) / 4; if (wide) bh = Math.min(bh, 74);
     for (int i = 0; i < 3; i++) v.add(kx + 5 + i * (dw + g), y, dw, dh, i < thrown ? Darts.label(darts[i]) : me ? String.valueOf(i + 1) : "\u2022", 15, i < thrown ? Look.tertiaryC : Look.low, i < thrown ? Look.onTertiaryC : Look.outline, F | (i < thrown ? B : 0), null);
     v.add(kx + 5 + 3 * (dw + g), y, dw, dh, me ? "OK" : "Bot", 16, me ? Look.primary : Look.low, me ? Look.onPrimary : Look.muted, F | B, me ? () -> enter() : null); y += dh + g;
     String[] kinds = { t("Tek", "Single"), t("Çift", "Double"), t("Üçlü", "Treble") }; float tw = (kw - 10 - 2 * g) / 3;
@@ -291,7 +297,7 @@ public final class Main extends Activity implements Panel.Pages {
   private static String two(long n) { return n < 10 ? "0" + n : "" + n; }
   private void rematch(Match m) { try { match = Match.load(m.save()); } catch (JSONException e) { return; } match.actions.clear(); match.first = (match.first + 1) % match.count(); match.date = System.currentTimeMillis(); match.replay(); saveMatch(); go(GAME); }
 
-  private Match old(int i) { try { return Match.load(history.getJSONObject(i)); } catch (Exception e) { return null; } }
+  private Match old(int i) { try { Match m = Match.load(history.getJSONObject(i)); return m.finished() ? m : null; } catch (Exception e) { return null; } }
   private void history(float w, float h) {
     bar(w, t("Geçmiş", "History")); float m = Math.max(10, (w - 760) / 2), cw = w - 2 * m, y = 54;
     if (history.length() == 0) { v.add(m, y + 30, cw, 40, t("Henüz biten maç yok", "No finished match yet"), 16, 0, Look.muted, 0, null); return; }
@@ -299,7 +305,7 @@ public final class Main extends Activity implements Panel.Pages {
     java.util.ArrayList<String> names = new java.util.ArrayList<String>(); java.util.ArrayList<int[]> sums = new java.util.ArrayList<int[]>(); // matches, won, points, darts, marks, rounds
     Match[] all = new Match[history.length()];
     for (int i = 0; i < all.length; i++) { Match x = all[i] = old(i); if (x == null) continue; for (int p = 0; p < x.count(); p++) { if (x.bot(p) > 0) continue; int k = names.indexOf(x.name(p)); if (k < 0) { k = names.size(); names.add(x.name(p)); sums.add(new int[6]); } int[] s = sums.get(k), t = x.stats(p); s[0]++; if (x.winner() == p) s[1]++; if (x.type == 0) { s[2] += t[X01.POINTS]; s[3] += t[X01.DARTS]; } else { s[4] += t[Cricket.MARKS]; s[5] += t[Cricket.ROUNDS]; } } }
-    for (int k = 0; k < names.size() && k < 8; k++) { int[] s = sums.get(k); v.add(m, y, cw, 46, names.get(k), 16, Look.secondaryC, Look.onSecondaryC, L | B, null).sub = s[0] + t(" maç · ", " matches · ") + s[1] + t(" galibiyet", " won") + (s[3] > 0 ? " · \u00d8 " + one(s[2] * 3.0 / s[3]) : "") + (s[5] > 0 ? " · MPR " + one((double) s[4] / s[5]) : ""); y += 52; }
+    for (int k = 0; k < names.size() && k < 8; k++) { int[] s = sums.get(k); v.add(m, y, cw, 46, names.get(k), 16, Look.secondaryC, Look.onSecondaryC, L | B, null).sub = s[0] + t(" maç · ", s[0] == 1 ? " match · " : " matches · ") + s[1] + t(" galibiyet", " won") + (s[3] > 0 ? " · \u00d8 " + one(s[2] * 3.0 / s[3]) : "") + (s[5] > 0 ? " · MPR " + one((double) s[4] / s[5]) : ""); y += 52; }
     y += 6; for (int i = 0; i < all.length; i++) { final Match x = all[i]; if (x == null) continue; v.add(m, y, cw, 46, x.title() + " · " + x.name(x.winner()), 15, Look.low, Look.on, L, () -> { shown = x; go(RESULT); }).sub = new java.text.SimpleDateFormat("dd.MM.yyyy HH:mm").format(new java.util.Date(x.date)) + " · " + names(x); y += 52; }
     v.add(m, y + 6, cw, 42, t("Geçmişi sil", "Delete the history"), 15, Look.high, Look.error, 0, () -> ask(t("Bütün geçmiş silinsin mi?", "Delete the whole history?"), new String[] { t("Vazgeç", "Cancel"), t("Sil", "Delete") }, new Runnable[] { null, () -> { history = new JSONArray(); save("history", null); v.toTop(); } }));
   }
