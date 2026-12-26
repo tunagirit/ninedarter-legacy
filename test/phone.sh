@@ -57,14 +57,14 @@ for i in $(seq 1 100); do P=$(sh ps); echo "$P" | grep -q android.process.acore 
 echo "phone: Android $(sh getprop ro.build.version.release) api $(sh getprop ro.build.version.sdk), started after $((i * 4)) s"; sleep 25
 shot() { # screencap since 4.0, before that the memory of the screen
   if [ -n "$I" ] && [ "$I" -ge 15 ]; then sh "screencap -p /data/local/tmp/s.png"; timeout 60 $A pull /data/local/tmp/s.png "$O/$N-$1.png" > /dev/null 2>&1
-  else sh "cat /dev/graphics/fb0 > /data/local/tmp/fb"; timeout 60 $A pull /data/local/tmp/fb fb.raw > /dev/null 2>&1; [ -s fb.raw ] && { ls -l fb.raw | awk '{print "screen bytes " $5}'; node "$HERE/shot.mjs" fb.raw $W $H "$O/$N-$1.png"; }; fi; }
+  else sh "cat /dev/graphics/fb0 > /data/local/tmp/fb"; timeout 60 $A pull /data/local/tmp/fb fb.raw > /dev/null 2>&1; [ -s fb.raw ] && { ls -l fb.raw | awk '{print "screen bytes " $5}'; PAN=$(sh cat /sys/class/graphics/fb0/pan | cut -d, -f2) node "$HERE/shot.mjs" fb.raw $W $H "$O/$N-$1.png"; }; fi; }
 key() { for k in "$@"; do sh input keyevent $k > /dev/null; done; sleep 3; }
 P=com.renstek.ninedarter.legacy; R=0; ok() { if [ "$2" = 1 ]; then echo "ok   $1"; else echo "FAIL $1"; R=1; fi; }
 sh "logcat -c"; key 82 4
 for i in 1 2 3; do sh rm /data/local/tmp/a.apk > /dev/null; timeout 200 $A push "$APK" /data/local/tmp/a.apk 2>&1 | tail -1; T=$(timeout 240 $A shell pm install -r /data/local/tmp/a.apk | tr -d '\r'); echo "$T" | tail -3; echo "$T" | grep -q Success && break; sleep 15; done
 ok "installs with the signature of the project" "$(echo "$T" | grep -c Success)"
 sh am start -n $P/.Main; sleep 12; shot 1-home
-key 66; key 20 20 66 66; shot 2-setup                # X01 against a bot of level 1
+key 66; key 20; shot 2a; key 20; shot 2b; key 66; shot 2c; key 66; shot 2-setup                # X01 against a bot of level 1
 key 66; sleep 3; shot 3-game
 visit() { key "$@"; sleep 5; }
 visit 8 15 7 66; visit 8 15 7 66; shot 4-game          # 180 180
@@ -76,6 +76,8 @@ key 66; sleep 5; key 66; sleep 5; shot 8-cricket
 key 4; sleep 2; sh am start -n $P/.Main > /dev/null; sleep 6; shot 9-again
 key 20 20 20 20 66; key 20 66; key 20 22 66; shot a-settings   # Turkish and light
 key 4; key 66; sleep 5; shot b-light
+sh "cat /data/data/$P/shared_prefs/ninedarter.xml" > "$O/$N.xml"; [ -s "$O/$N.xml" ] || { timeout 20 $A root > /dev/null 2>&1; sleep 4; sh "cat /data/data/$P/shared_prefs/ninedarter.xml" > "$O/$N.xml"; }
+node "$HERE/saved.mjs" "$O/$N.xml" || R=1
 ok "app is running" "$(sh ps | grep -c $P)"
 sh "logcat -d" > "$O/$N.log"; grep -E "FATAL|AndroidRuntime.*(Exception|Error)|VerifyError|VFY.*renstek|ANR in $P" "$O/$N.log" | head -12
 ok "no crash" "$([ "$(grep -E 'E/AndroidRuntime' "$O/$N.log" | grep -cE 'renstek|FATAL|Uncaught')" = 0 ] && echo 1)"
