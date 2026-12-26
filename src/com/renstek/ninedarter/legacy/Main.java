@@ -22,7 +22,7 @@ import org.json.JSONObject;
 
 /** The pages of the app. Everything stays on the phone: no network, no account. */
 public final class Main extends Activity implements Panel.Pages {
-  static final String VERSION = "0.1.0";
+  static final String VERSION = "0.1.1";
   private static final int HOME = 0, SETUP = 1, GAME = 2, RESULT = 3, HISTORY = 4, SETTINGS = 5, STATS = 6;
   private static final int F = Panel.FIXED, B = Panel.BOLD, L = Panel.LEFT;
   private static final int KEEP = 60, MOST = 6;

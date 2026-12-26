@@ -5,7 +5,7 @@ set -euo pipefail
 cd "$(dirname "$0")"; OUT=$(realpath -m "${1:-ninedarter-legacy-unsigned.apk}"); W=$(mktemp -d); S=${ANDROID_HOME:?}
 BT=$(ls -d "$S"/build-tools/3[5-9].* | grep -v rc | sort -V | tail -1); JAR=$S/platforms/android-35/android.jar; C="${CACHE:-$HOME/.cache/nd-legacy}"; mkdir -p "$C"
 V=$(sed -n 's/.*VERSION = "\(.*\)";/\1/p' src/com/renstek/ninedarter/legacy/Main.java); IFS=. read -r a b c <<< "$V"
-CODE=$((1000 + a * 10000 + b * 100 + c)) # the 1000: the very first file was 1.0.0 with the code 100, and 0.1.0 has to install over it
+CODE=$((1000 + a * 10000 + b * 100 + c)) # the 1000: the very first file was 1.0.0 with the code 100, and the new numbers have to install over it
 for p in 1.1_r1 1.6_r03; do [ -f "$C/$p.jar" ] || { curl -fsSL -o "$W/p.zip" "https://dl.google.com/android/repository/android-$p-linux.zip"; unzip -q -o "$W/p.zip" '*/android.jar' -d "$W/p$p"; cp "$(find "$W/p$p" -name android.jar | head -1)" "$C/$p.jar"; }; done
 mkdir -p "$W/t" "$W/cls" "$W/sp"
 P=src/com/renstek/ninedarter/legacy
