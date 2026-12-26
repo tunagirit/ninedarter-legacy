@@ -1,0 +1,6 @@
+out/
+shots/
+*.key
+*.crt
+*.pem
+*.apk

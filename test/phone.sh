@@ -1,0 +1,78 @@
+#!/usr/bin/env bash
+# Tries an APK on an emulated old phone: test/phone.sh 1.1|1.5|1.6-small|2.1|2.2-tablet|2.3|3.2-tablet|4.0|4.1|4.4 app.apk
+# The phones up to 3.2 come from the first Android kits and run with the emulator of 2017.
+set -uo pipefail
+N=$1; APK=$(realpath "$2"); cd "$(dirname "$0")"; mkdir -p ../shots; O=$(realpath ../shots); G=https://dl.google.com/android/repository; S=${ANDROID_HOME:?}; K=$HOME/old; mkdir -p "$K"; HERE=$PWD; cd "$K"
+W=320; H=480; D=160; Z=; I=
+case $N in
+  1.1) Z=android-1.1_r1-linux.zip;; 1.5) Z=android-1.5_r04-linux.zip;; 1.6-small) Z=android-1.6_r03-linux.zip; W=240; H=320; D=120;; 2.1) Z=android-2.1_r03-linux.zip; W=480; H=800; D=240;;
+  2.2-tablet) Z=android-2.2_r03-linux.zip; W=1024; H=600;; 3.2-tablet) Z=android-3.2_r01-linux.zip; W=1280; H=800;;
+  2.3) I=10;; 4.0) I=15;; 4.1) I=16;; 4.4) I=19; W=720; H=1280; D=320;; esac
+[ -e /dev/kvm ] && sudo chmod 666 /dev/kvm
+export ANDROID_AVD_HOME=$K/avd; mkdir -p avd/p.avd
+printf 'avd.ini.encoding=UTF-8\npath=%s\ntarget=android-10\n' "$K/avd/p.avd" > avd/p.ini
+if [ -n "$Z" ]; then
+  curl -fsSL -o p.zip "$G/$Z" && unzip -q p.zip -d pz || { echo "FAIL no image"; exit 1; }
+  curl -fsSL -o t.zip "$G/tools_r25.2.5-linux.zip" && unzip -q t.zip -d sdk; mkdir -p sdk/platforms sdk/platform-tools; mv pz/* sdk/platforms/old; ls sdk/platforms/old/images 2>/dev/null || find sdk/platforms/old -name '*.img'
+  IMG=$(dirname "$(find sdk/platforms/old -name system.img | head -1)"); API=$(sed -n 's/.*ApiLevel=//p' sdk/platforms/old/source.properties); echo "api $API images $IMG"
+  cat > avd/p.avd/config.ini <<E
+abi.type=armeabi
+hw.cpu.arch=arm
+hw.cpu.model=arm926
+image.sysdir.1=${IMG#sdk/}/
+hw.lcd.density=$D
+hw.ramSize=$([ $W -gt 1000 ] && echo 768 || echo 256)
+vm.heapSize=48
+hw.keyboard=yes
+hw.dPad=yes
+hw.mainKeys=yes
+hw.gpu.enabled=no
+skin.name=${W}x$H
+skin.path=${W}x$H
+E
+  cp "$IMG/userdata.img" avd/p.avd/ 2>/dev/null; export ANDROID_HOME=$K/sdk ANDROID_SDK_ROOT=$K/sdk; E="$K/sdk/tools/emulator -avd p -engine classic -no-window -no-audio -no-boot-anim -skin ${W}x$H -memory $([ $W -gt 1000 ] && echo 768 || echo 256)"
+else
+  yes | "$S"/cmdline-tools/latest/bin/sdkmanager --install "system-images;android-$I;default;x86" emulator > sdkm.log 2>&1 || { tail -5 sdkm.log; echo "FAIL no image"; exit 1; }
+  sed -i "s/android-10/android-$I/" avd/p.ini
+  cat > avd/p.avd/config.ini <<E
+abi.type=x86
+hw.cpu.arch=x86
+image.sysdir.1=system-images/android-$I/default/x86/
+hw.lcd.density=$D
+hw.lcd.width=$W
+hw.lcd.height=$H
+hw.ramSize=768
+hw.keyboard=yes
+hw.dPad=yes
+hw.mainKeys=yes
+E
+  E="$S/emulator/emulator -avd p -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot"
+fi
+A=$S/platform-tools/adb; $A start-server 2>/dev/null
+$E -verbose > emu.log 2>&1 & 
+up() { for i in $(seq 1 "$1"); do [ -n "$($A devices | grep -w device)" ] && return 0; sleep 3; done; return 1; }
+up 60 || { echo "FAIL the phone does not start"; tail -40 emu.log; exit 1; }
+sh() { timeout 60 $A shell "$@" | tr -d '\r'; }
+for i in $(seq 1 100); do P=$(sh ps); echo "$P" | grep -q android.process.acore && break; sleep 4; done
+echo "phone: Android $(sh getprop ro.build.version.release) api $(sh getprop ro.build.version.sdk), started after $((i * 4)) s"; sleep 25
+shot() { # screencap since 4.0, before that the memory of the screen
+  if [ -n "$I" ] && [ "$I" -ge 15 ]; then sh "screencap -p /data/local/tmp/s.png"; timeout 60 $A pull /data/local/tmp/s.png "$O/$N-$1.png" > /dev/null 2>&1
+  else sh "cat /dev/graphics/fb0 > /data/local/tmp/fb"; timeout 60 $A pull /data/local/tmp/fb fb.raw > /dev/null 2>&1; [ -s fb.raw ] && { ls -l fb.raw | awk '{print "screen bytes " $5}'; node "$HERE/shot.mjs" fb.raw $W $H "$O/$N-$1.png"; }; fi; }
+key() { for k in "$@"; do sh input keyevent $k > /dev/null; done; sleep 2; }
+P=com.renstek.ninedarter.legacy; R=0; ok() { if [ "$2" = 1 ]; then echo "ok   $1"; else echo "FAIL $1"; R=1; fi; }
+sh "logcat -c"; key 82 4
+for i in 1 2 3; do sh rm /data/local/tmp/a.apk > /dev/null; timeout 200 $A push "$APK" /data/local/tmp/a.apk 2>&1 | tail -1; T=$(timeout 240 $A shell pm install -r /data/local/tmp/a.apk | tr -d '\r'); echo "$T" | tail -3; echo "$T" | grep -q Success && break; sleep 15; done
+ok "installs with the signature of the project" "$(echo "$T" | grep -c Success)"
+sh am start -n $P/.Main; sleep 12; shot 1-home
+key 66; shot 2-setup
+key 66; shot 3-game
+key 8 15 7 66; key 8 15 7 66; shot 4-game            # 180 180 (digits 1 8 0)
+key 8 11 8 66; sleep 2; shot 5-finish; key 66; sleep 4 # 141: finished with three darts
+key 8 15 7 66; key 8 15 7 66; key 8 11 8 66; sleep 5; shot 6-result
+key 4; shot 7-home
+key 20 22 66; shot 8-cricket; key 66; key 66; shot 9-cricket; key 4; key 4
+sleep 3; sh am start -n $P/.Main > /dev/null; sleep 6; shot a-again
+ok "app is running" "$(sh ps | grep -c $P)"
+sh "logcat -d" > "$O/$N.log"; grep -E "FATAL|AndroidRuntime.*(Exception|Error)|VerifyError|VFY.*renstek|ANR in $P" "$O/$N.log" | head -12
+ok "no crash" "$([ "$(grep -E 'E/AndroidRuntime' "$O/$N.log" | grep -cE 'renstek|FATAL|Uncaught')" = 0 ] && echo 1)"
+[ $R = 0 ] && echo "ALL OK $N" || echo "FAILED $N"; kill %1 2>/dev/null; exit $R

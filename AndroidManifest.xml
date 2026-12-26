@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.renstek.ninedarter.legacy" android:installLocation="auto">
+  <uses-permission android:name="android.permission.VIBRATE" />
+  <supports-screens android:smallScreens="true" android:normalScreens="true" android:largeScreens="true" android:xlargeScreens="true" android:anyDensity="true" />
+  <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
+  <application android:label="ninedarter" android:icon="@drawable/icon" android:theme="@android:style/Theme.NoTitleBar">
+    <activity android:name=".Main" android:exported="true" android:configChanges="orientation|keyboard|keyboardHidden|screenSize|smallestScreenSize|screenLayout" android:windowSoftInputMode="adjustPan">
+      <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+    </activity>
+  </application>
+</manifest>
