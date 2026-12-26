@@ -22,7 +22,7 @@ import org.json.JSONObject;
 
 /** The pages of the app. Everything stays on the phone: no network, no account. */
 public final class Main extends Activity implements Panel.Pages {
-  static final String VERSION = "0.1.1";
+  static final String VERSION = "0.1.2";
   private static final int HOME = 0, SETUP = 1, GAME = 2, RESULT = 3, HISTORY = 4, SETTINGS = 5, STATS = 6;
   private static final int F = Panel.FIXED, B = Panel.BOLD, L = Panel.LEFT;
   private static final int KEEP = 60, MOST = 6;
@@ -30,6 +30,7 @@ public final class Main extends Activity implements Panel.Pages {
   private Panel v; private SharedPreferences store; private final Handler clock = new Handler();
   private int page = HOME; private Match match, shown; private JSONObject set; private JSONArray people, history; private Match draft;
   private String typed = ""; private final int[] darts = new int[3]; private int thrown, times = 1; private boolean waiting;
+  private JSONArray earlier; private float place; private boolean listed; // the history before the match that just ended; the way back to the list
   private Object speech; private String[] ask; private Runnable[] answers; private String question;
 
   // ---------- start and end ----------
@@ -70,6 +71,7 @@ public final class Main extends Activity implements Panel.Pages {
   public boolean back() {
     if (question != null) { question = null; v.unfocus(); v.refresh(); return true; }
     if (page == HOME) return false;
+    if (page == RESULT && listed) { go(HISTORY); v.scroll = place; return true; }
     go(page == STATS ? GAME : HOME); return true;
   }
   /** A question on top of the page */
@@ -147,8 +149,11 @@ public final class Main extends Activity implements Panel.Pages {
   private void players(JSONArray l) { draft.players = l; v.refresh(); }
   private void remove(int k) { JSONArray l = new JSONArray(); for (int i = 0; i < draft.count(); i++) if (i != k) l.put(draft.player(i)); players(l); }
   private void swap(int k) { int n = draft.count(), to = (k + n - 1) % n; JSONArray l = new JSONArray(); for (int i = 0; i < n; i++) l.put(draft.player(i == k ? to : i == to ? k : i)); players(l); }
-  private int freeHue() { return Look.HUES[draft.count() % Look.HUES.length]; }
-  private boolean playing(String name) { for (int i = 0; i < draft.count(); i++) if (draft.name(i).equals(name)) return true; return false; }
+  private int freeHue() { return freeHue(Look.HUES[0], -1); }
+  /** This colour, or the first that no other player has. */
+  private int freeHue(int hue, int but) { for (int i = 0; ; i++) { boolean used = false; for (int j = 0; j < draft.count(); j++) used |= j != but && draft.hue(j) == hue; if (!used || i == Look.HUES.length) return hue; hue = Look.HUES[i]; } }
+  private boolean playing(String name) { return playing(name, -1); }
+  private boolean playing(String name, int but) { for (int i = 0; i < draft.count(); i++) if (i != but && draft.name(i).equalsIgnoreCase(name)) return true; return false; }
   /** Known players first, or a new one */
   private void choose() {
     final String[] all = new String[5]; int n = 0; for (int i = 0; i < people.length() && n < 5; i++) if (!playing(people.optString(i))) all[n++] = people.optString(i);
@@ -160,7 +165,9 @@ public final class Main extends Activity implements Panel.Pages {
   private void name(final int k) {
     final EditText e = new EditText(this); e.setSingleLine(true); e.setFilters(new InputFilter[] { new InputFilter.LengthFilter(16) }); if (k >= 0) { e.setText(draft.name(k)); e.selectAll(); }
     final Runnable done = () -> {
-      String s = e.getText().toString().trim(); if (s.length() == 0 || playing(s)) return;
+      String s = e.getText().toString().trim(); if (s.length() == 0) return;
+      for (int i = 0; i < people.length(); i++) if (people.optString(i).equalsIgnoreCase(s) && k < 0) s = people.optString(i); // "ada" is Ada
+      if (playing(s, k)) { ask(t(s + " zaten oynuyor", s + " is already playing"), new String[] { "OK" }, new Runnable[] { null }); return; }
       if (k < 0) draft.players.put(person(s, freeHue(), 0)); else try { draft.player(k).put("name", s); } catch (JSONException x) { return; }
       v.refresh();
     };
@@ -170,11 +177,16 @@ public final class Main extends Activity implements Panel.Pages {
   }
   private void level(final int k) {
     final int[] lv = { 1, 3, 5, 7, 9, 11 }; String[] l = new String[6]; Runnable[] r = new Runnable[6];
-    for (int i = 0; i < 6; i++) { final int b = lv[i]; l[i] = "Bot " + b + "  (~" + Bot.AVG[b - 1] + ")"; r[i] = () -> { String s = "Bot " + b; for (int j = 2; playing(s); j++) s = "Bot " + b + " #" + j; JSONObject p = person(s, 200 + b * 8, b); if (k < 0) draft.players.put(p); else { JSONArray a = new JSONArray(); for (int j = 0; j < draft.count(); j++) a.put(j == k ? p : draft.player(j)); draft.players = a; } v.refresh(); }; }
+    for (int i = 0; i < 6; i++) { final int b = lv[i]; l[i] = "Bot " + b + "  (~" + Bot.AVG[b - 1] + ")"; r[i] = () -> { String s = "Bot " + b; for (int j = 2; playing(s, k); j++) s = "Bot " + b + " #" + j; JSONObject p = person(s, freeHue(200 + b * 8, k), b); if (k < 0) draft.players.put(p); else { JSONArray a = new JSONArray(); for (int j = 0; j < draft.count(); j++) a.put(j == k ? p : draft.player(j)); draft.players = a; } v.refresh(); }; }
     ask(t("Botun seviyesi", "Level of the bot"), l, r);
   }
+  /** Asks before a running match is lost; true: wait for the answer. */
+  private boolean running(final Runnable then) {
+    if (match == null || match.actions.size() == 0) return false;
+    ask(t("Süren maç silinsin mi?", "Drop the running match?"), new String[] { t("Sil, yenisini başlat", "Drop it, start new"), t("Vazgeç", "Cancel") }, new Runnable[] { () -> { match = null; then.run(); }, null }); return true;
+  }
   private void begin() {
-    if (match != null && match.actions.size() > 0) { ask(t("Süren maç silinsin mi?", "Drop the running match?"), new String[] { t("Sil, yenisini başlat", "Drop it, start new"), t("Vazgeç", "Cancel") }, new Runnable[] { () -> { match = null; begin(); }, null }); return; }
+    if (running(() -> begin())) return;
     try { set.put("last" + draft.type, draft.save()); } catch (JSONException e) { return; }
     save("settings", set.toString());
     JSONArray l = new JSONArray(); for (int i = 0; i < draft.count(); i++) if (draft.bot(i) == 0) l.put(draft.name(i)); for (int i = 0; i < people.length() && l.length() < 30; i++) if (!playing(people.optString(i))) l.put(people.optString(i)); people = l; save("people", l.toString());
@@ -191,19 +203,23 @@ public final class Main extends Activity implements Panel.Pages {
       if (last.bust) say("Bust"); else if (x.legEnded) say(x.finished ? t("Oyun bitti, kazanan " + match.name(x.winner), "Game shot and the match, " + match.name(x.winner)) : t("Leg " + match.name(p), "Game shot, " + match.name(p))); else say(turkish() && last.score == 180 ? "Yüz seksen!" : last.score == 0 ? t("Sıfır", "No score") : String.valueOf(last.score));
     } else if (match.legEnded()) say(t("Leg ", "Game shot, ") + match.name(p));
     if (match.finished()) { over(); return; }
-    saveMatch(); v.refresh(); bots();
+    saveMatch(); v.update(); bots();
   }
   private void over() {
-    buzz(300); JSONArray l = new JSONArray(); try { l.put(match.save()); } catch (JSONException e) { /* only numbers and names */ } for (int i = 0; i < history.length() && i < KEEP - 1; i++) l.put(history.opt(i)); history = l; save("history", l.toString());
-    shown = match; match = null; saveMatch(); go(RESULT);
+    buzz(300); earlier = history; JSONArray l = new JSONArray(); try { l.put(match.save()); } catch (JSONException e) { /* only numbers and names */ } for (int i = 0; i < history.length() && i < KEEP - 1; i++) l.put(history.opt(i)); history = l; save("history", l.toString());
+    shown = match; match = null; saveMatch(); listed = false; go(RESULT);
   }
+  /** The last score was wrong: out of the history again, and the match goes on. */
+  private void reopen() { history = earlier; save("history", history.toString()); match = shown; match.undo(); buzz(15); saveMatch(); go(GAME); }
   private void undo() {
-    if (thrown > 0) { thrown--; buzz(15); v.refresh(); return; }
-    clock.removeCallbacks(bot); waiting = false; if (match.undo()) { buzz(15); saveMatch(); } typed = ""; v.refresh(); bots();
+    if (thrown > 0) { thrown--; buzz(15); v.update(); return; }
+    if (typed.length() > 0) { typed = ""; buzz(15); v.update(); return; }
+    clock.removeCallbacks(bot); waiting = false; if (match.undo()) { buzz(15); saveMatch(); } v.update(); bots();
   }
   private void more() {
-    ask(match.title(), new String[] { t("Maça dön", "Back to the match"), t("İstatistik", "Statistics"), t("Sonra devam et", "Continue later"), t("Maçı sil", "Drop the match") }, new Runnable[] { null, () -> { shown = match; go(STATS); }, () -> go(HOME), () -> { match = null; saveMatch(); go(HOME); } });
+    ask(match.title(), new String[] { t("Maça dön", "Back to the match"), t("İstatistik", "Statistics"), t("Sonra devam et", "Continue later"), t("Maçı sil", "Drop the match") }, new Runnable[] { null, () -> { shown = match; go(STATS); }, () -> go(HOME), () -> { if (match.actions.size() == 0) { drop(); return; } ask(t("Maç silinsin mi?", "Drop this match?"), new String[] { t("Vazgeç", "Cancel"), t("Sil", "Drop it") }, new Runnable[] { null, () -> drop() }); } });
   }
+  private void drop() { match = null; saveMatch(); go(HOME); }
   private void gameBar(float w) {
     int leg = 1; for (int i = 0; i < match.count(); i++) leg += match.type == 0 ? match.x.legsWon[i] : match.c.legsWon[i];
     v.add(5, 4, 36, 34, "", 0, Look.high, Look.on, F | Panel.BACK, () -> back()).radius = 17; v.add(46, 4, w - 46 - 126, 34, match.title() + " · Leg " + leg, 15, 0, Look.on, F | L | B, null);
@@ -217,6 +233,7 @@ public final class Main extends Activity implements Panel.Pages {
     // cards
     float ax = 5, ay = 42, aw = (wide ? kx : w) - 10, ah = (wide ? h : ky) - 47; int cols = n <= 1 ? 1 : aw > 480 && n > 2 ? 3 : 2, rows = (n + cols - 1) / cols; if (wide && n <= 3 && ah / n > 70) { cols = 1; rows = n; }
     float cw = (aw - (cols - 1) * 5) / cols, ch = (ah - (rows - 1) * 5) / rows;
+    int[] way = !mine() || x.remaining[x.side] > 180 || !x.opened[x.side] ? null : Darts.route(x.remaining[x.side], 3, x.out); // small cards have no room for it
     for (int i = 0; i < n; i++) {
       float cx = ax + i % cols * (cw + 5), cy = ay + i / cols * (ch + 5); boolean on = i == x.side; int hue = match.hue(i), bg = on ? Look.player(hue) : Look.low, fg = on ? Look.onPlayer(hue) : Look.on; X01.Visit l = x.last(i);
       Panel.Box b = v.add(cx, cy, cw, ch, "", 0, bg, fg, F | (on ? Panel.RING : 0), null); b.radius = Math.min(18, ch / 3);
@@ -231,7 +248,7 @@ public final class Main extends Activity implements Panel.Pages {
     }
     // keys
     float g = 5, dh = Math.min(44, kh * 0.17f), bh = (kh - dh - 6 * g) / 5, bw = (kw - 10 - 2 * g) / 3; boolean me = mine(); String tx = me ? typed : t("Bot atıyor", "The bot throws");
-    v.add(kx + 5, ky + g, kw - 10 - (me ? 0 : 0), dh, tx.length() == 0 ? t("Skoru yaz", "Type the score") : tx, tx.length() == 0 || !me ? 15 : 24, Look.low, tx.length() == 0 || !me ? Look.muted : Look.on, F | B, null);
+    v.add(kx + 5, ky + g, kw - 10 - (me ? 0 : 0), dh, tx.length() == 0 ? way != null && ch <= 62 ? labels(way) : t("Skoru yaz", "Type the score") : tx, tx.length() == 0 || !me ? 15 : 24, Look.low, tx.length() == 0 || !me ? Look.muted : Look.on, F | B, null);
     int[] fast = { 26, 41, 45, 60, 85, 100 }; float fy = ky + dh + 2 * g, fw = (kw - 10 - 5 * 4) / 6;
     for (int i = 0; i < 6; i++) { final int f = fast[i]; v.add(kx + 5 + i * (fw + 4), fy, fw, bh * 0.8f, String.valueOf(f), 14, Look.secondaryC, Look.onSecondaryC, F, me ? () -> score(f) : null); }
     fy += bh * 0.8f + g; bh = (ky + kh - fy - 4 * g) / 4; float ts = Math.min(24, bh * 0.55f);
@@ -249,11 +266,11 @@ public final class Main extends Activity implements Panel.Pages {
     if (page != GAME || question != null || match == null || match.type != 0 || !mine()) return;
     buzz(12); if (d == -2) { score(typed.length() == 0 ? 0 : Integer.parseInt(typed)); return; }
     if (d == -1) typed = typed.length() > 0 ? typed.substring(0, typed.length() - 1) : ""; else { String s = typed.equals("0") ? "" + d : typed + d; if (Integer.parseInt(s) <= 180) typed = s; }
-    v.refresh();
+    v.update();
   }
   private void score(final int s) {
-    X01 x = match.x; final int rem = x.remaining[x.side]; int least = Darts.minDarts(rem, x.out);
-    if (!Darts.possible(s) || s == rem && least == 0) { typed = ""; buzz(120); ask(s == rem ? t(s + " ile bitirilemez", s + " cannot be finished") : t(s + " üç okla atılamaz", s + " is not possible"), new String[] { "OK" }, new Runnable[] { null }); return; }
+    X01 x = match.x; final int rem = x.remaining[x.side]; boolean open = x.opened[x.side]; int least = open ? Darts.minDarts(rem, x.out) : Darts.opening(rem, x.in, x.out, true);
+    if (!Darts.possible(s) || !open && s > 0 && s != rem && Darts.opening(s, x.in, x.out, false) == 0 || s == rem && least == 0) { typed = ""; buzz(120); ask(s == rem ? t(s + " ile bitirilemez", s + " cannot be finished") : t(s + " üç okla atılamaz", s + " is not possible"), new String[] { "OK" }, new Runnable[] { null }); return; }
     if (s != rem || least == 3) { push(new int[] { 0, s, 0, -1 }); return; }
     final int n = 4 - least; String[] l = new String[n]; Runnable[] r = new Runnable[n]; for (int i = 0; i < n; i++) { final int u = 3 - i; l[i] = u + t(". okla", u == 1 ? "st dart" : u == 2 ? "nd dart" : "rd dart"); r[i] = () -> push(new int[] { 0, s, u, -1 }); }
     ask(t("Kaçıncı okla bitti?", "Finished with which dart?"), l, r);
@@ -276,24 +293,27 @@ public final class Main extends Activity implements Panel.Pages {
     for (int i = 0; i < 3; i++) v.add(kx + 5 + i * (dw + g), y, dw, dh, i < thrown ? Darts.label(darts[i]) : me ? String.valueOf(i + 1) : "\u2022", 15, i < thrown ? Look.tertiaryC : Look.low, i < thrown ? Look.onTertiaryC : Look.outline, F | (i < thrown ? B : 0), null);
     v.add(kx + 5 + 3 * (dw + g), y, dw, dh, me ? "OK" : "Bot", 16, me ? Look.primary : Look.low, me ? Look.onPrimary : Look.muted, F | B, me ? () -> enter() : null); y += dh + g;
     String[] kinds = { t("Tek", "Single"), t("Çift", "Double"), t("Üçlü", "Treble") }; float tw = (kw - 10 - 2 * g) / 3;
-    for (int i = 0; i < 3; i++) { final int m = i + 1; v.add(kx + 5 + i * (tw + g), y, tw, bh, kinds[i], Math.min(16, bh * 0.45f), times == m ? Look.tertiaryC : Look.high, times == m ? Look.onTertiaryC : Look.on, F | (times == m ? B : 0), me ? () -> { times = m; v.refresh(); } : null); } y += bh + g;
+    for (int i = 0; i < 3; i++) { final int m = i + 1; v.add(kx + 5 + i * (tw + g), y, tw, bh, kinds[i], Math.min(16, bh * 0.45f), times == m ? Look.tertiaryC : Look.high, times == m ? Look.onTertiaryC : Look.on, F | (times == m ? B : 0), me ? () -> { times = m; v.update(); } : null); } y += bh + g;
     for (int i = 0; i < 6; i++) { final int k = Cricket.TARGETS[i]; v.add(kx + 5 + i % 3 * (tw + g), y + i / 3 * (bh + g), tw, bh, (times == 3 ? "T" : times == 2 ? "D" : "") + k, Math.min(22, bh * 0.52f), Look.secondaryC, Look.onSecondaryC, F | B, me ? () -> dart(Darts.dart(k, times)) : null); } y += 2 * (bh + g);
     v.add(kx + 5, y, tw, bh, "25", Math.min(20, bh * 0.5f), Look.secondaryC, Look.onSecondaryC, F | B, me ? () -> dart(Darts.dart(25, 1)) : null); v.add(kx + 5 + tw + g, y, tw, bh, "Bull", Math.min(20, bh * 0.5f), Look.secondaryC, Look.onSecondaryC, F | B, me ? () -> dart(Darts.dart(25, 2)) : null); v.add(kx + 5 + 2 * (tw + g), y, tw, bh, t("Iska", "Miss"), Math.min(17, bh * 0.45f), Look.highest, Look.on, F, me ? () -> dart(Darts.MISS) : null);
   }
   private static int closed(Cricket c, int p) { int n = 0; for (int k = 0; k < 7; k++) if (c.marks[p][k] >= 3) n++; return n; }
-  private void dart(int d) { if (thrown > 2) return; buzz(15); darts[thrown++] = d; times = 1; if (thrown == 3 || match.c.preview(darts, thrown).legEnded) enter(); else v.refresh(); }
+  private void dart(int d) { if (thrown > 2) return; buzz(15); darts[thrown++] = d; times = 1; if (thrown == 3 || match.c.preview(darts, thrown).legEnded) enter(); else v.update(); }
   /** Darts that were not entered missed */
   private void enter() { while (thrown < 3 && !match.c.preview(darts, thrown).legEnded) darts[thrown++] = Darts.MISS; push(Bot.action(darts, thrown)); }
 
   // ---------- result, history, settings ----------
   private void result(float w, float h) {
     final Match m = shown; boolean done = m.finished(); bar(w, done ? t("Kazanan: ", "Winner: ") + m.name(m.winner()) : t("İstatistik", "Statistics")); if (done && page == RESULT) v.bottom = h - 60;
+    if (done && page == RESULT && !listed) { v.boxes.get(v.boxes.size() - 1).w = w - 60 - 78; v.add(w - 77, 5, 72, 38, t("Geri al", "Undo"), 14, Look.secondaryC, Look.onSecondaryC, F, () -> reopen()); }
     int n = m.count(); float mx = Math.max(10, (w - 760) / 2), cw = w - 2 * mx, tw = Math.min(150, cw * 0.38f), pw = (cw - tw) / n, y = 54;
     for (int i = 0; i < n; i++) v.add(mx + tw + i * pw + 2, y, pw - 4, 36, m.name(i), 15, Look.player(m.hue(i)), Look.onPlayer(m.hue(i)), B | (done && i == m.winner() ? Panel.RING : 0), null); y += 42;
     String[] title = m.type == 0 ? new String[] { "Leg", t("Ortalama", "Average"), t("İlk 9 ok", "First 9"), "180", "140+", "100+", "60+", t("En yüksek", "Highest"), t("En iyi bitiş", "Best finish"), t("Bitiş %", "Checkout %"), t("En kısa leg", "Best leg"), t("Ok", "Darts") } : new String[] { "Leg", "MPR", t("İşaret", "Marks"), t("5+ işaret", "5+ marks"), t("En yüksek", "Highest"), t("Ok", "Darts") };
+    boolean bots = false; for (int i = 0; i < n; i++) bots |= m.bot(i) > 0; int line = 0;
     for (int r = 0; r < title.length; r++) {
-      if (r % 2 == 0) v.add(mx, y, cw, 30, "", 0, Look.low, 0, 0, null).radius = 8; v.add(mx + 8, y, tw - 8, 30, title[r], 14, 0, Look.muted, L, null);
-      for (int i = 0; i < n; i++) v.add(mx + tw + i * pw, y, pw, 30, cell(m, m.stats(i), r), 15, 0, Look.on, r < 2 ? B : 0, null); y += 31;
+      if (m.type == 0 && r == 9 && !bots) continue; // nobody counted the darts at a double
+      if (line++ % 2 == 0) v.add(mx, y, cw, 30, "", 0, Look.low, 0, 0, null).radius = 8; v.add(mx + 8, y, tw - 8, 30, title[r], 14, 0, Look.muted, L, null);
+      for (int i = 0; i < n; i++) v.add(mx + tw + i * pw, y, pw, 30, m.type == 0 && r == 9 && m.bot(i) == 0 ? "-" : cell(m, m.stats(i), r), 15, 0, Look.on, r < 2 ? B : 0, null); y += 31;
     }
     if (done && page == RESULT) { float half = (w - 2 * mx - 8) / 2; v.add(mx, h - 54, half, 48, t("Rövanş", "Rematch"), 17, Look.primary, Look.onPrimary, F | B, () -> rematch(m)); v.add(mx + half + 8, h - 54, half, 48, t("Ana ekran", "Home"), 17, Look.high, Look.on, F, () -> go(HOME)); }
   }
@@ -302,7 +322,7 @@ public final class Main extends Activity implements Panel.Pages {
     switch (r) { case 0: return "" + s[X01.LEGS]; case 1: return one(X01.avg(s)); case 2: return one(s[X01.F9DARTS] == 0 ? 0 : s[X01.F9POINTS] * 3.0 / s[X01.F9DARTS]); case 3: return "" + s[X01.T180]; case 4: return "" + s[X01.T140]; case 5: return "" + s[X01.T100]; case 6: return "" + s[X01.T60]; case 7: return "" + s[X01.HIGH]; case 8: return s[X01.HICO] == 0 ? "-" : "" + s[X01.HICO]; case 9: return s[X01.DBL] == 0 ? "-" : one(s[X01.CHECKOUTS] * 100.0 / s[X01.DBL]); case 10: return s[X01.BEST] < 0 ? "-" : "" + s[X01.BEST]; default: return "" + s[X01.DARTS]; }
   }
   private static String two(long n) { return n < 10 ? "0" + n : "" + n; }
-  private void rematch(Match m) { try { match = Match.load(m.save()); } catch (JSONException e) { return; } match.actions.clear(); match.first = (match.first + 1) % match.count(); match.date = System.currentTimeMillis(); match.replay(); saveMatch(); go(GAME); }
+  private void rematch(final Match m) { if (running(() -> rematch(m))) return; try { match = Match.load(m.save()); } catch (JSONException e) { return; } match.actions.clear(); match.first = (match.first + 1) % match.count(); match.date = System.currentTimeMillis(); match.replay(); saveMatch(); go(GAME); }
 
   private Match old(int i) { try { Match m = Match.load(history.getJSONObject(i)); return m.finished() ? m : null; } catch (Exception e) { return null; } }
   private void history(float w, float h) {
@@ -311,9 +331,9 @@ public final class Main extends Activity implements Panel.Pages {
     // the sums of the people, over the kept matches
     java.util.ArrayList<String> names = new java.util.ArrayList<String>(); java.util.ArrayList<int[]> sums = new java.util.ArrayList<int[]>(); // matches, won, points, darts, marks, rounds
     Match[] all = new Match[history.length()];
-    for (int i = 0; i < all.length; i++) { Match x = all[i] = old(i); if (x == null) continue; for (int p = 0; p < x.count(); p++) { if (x.bot(p) > 0) continue; int k = names.indexOf(x.name(p)); if (k < 0) { k = names.size(); names.add(x.name(p)); sums.add(new int[6]); } int[] s = sums.get(k), t = x.stats(p); s[0]++; if (x.winner() == p) s[1]++; if (x.type == 0) { s[2] += t[X01.POINTS]; s[3] += t[X01.DARTS]; } else { s[4] += t[Cricket.MARKS]; s[5] += t[Cricket.ROUNDS]; } } }
+    for (int i = 0; i < all.length; i++) { Match x = all[i] = old(i); if (x == null) continue; for (int p = 0; p < x.count(); p++) { if (x.bot(p) > 0) continue; int k = names.size() - 1; while (k >= 0 && !names.get(k).equalsIgnoreCase(x.name(p))) k--; if (k < 0) { k = names.size(); names.add(x.name(p)); sums.add(new int[6]); } int[] s = sums.get(k), t = x.stats(p); s[0]++; if (x.winner() == p) s[1]++; if (x.type == 0) { s[2] += t[X01.POINTS]; s[3] += t[X01.DARTS]; } else { s[4] += t[Cricket.MARKS]; s[5] += t[Cricket.ROUNDS]; } } }
     for (int k = 0; k < names.size() && k < 8; k++) { int[] s = sums.get(k); v.add(m, y, cw, 46, names.get(k), 16, Look.secondaryC, Look.onSecondaryC, L | B, null).sub = s[0] + t(" maç · ", s[0] == 1 ? " match · " : " matches · ") + s[1] + t(" galibiyet", " won") + (s[3] > 0 ? " · \u00d8 " + one(s[2] * 3.0 / s[3]) : "") + (s[5] > 0 ? " · MPR " + one((double) s[4] / s[5]) : ""); y += 52; }
-    y += 6; for (int i = 0; i < all.length; i++) { final Match x = all[i]; if (x == null) continue; v.add(m, y, cw, 46, x.title() + " · " + x.name(x.winner()), 15, Look.low, Look.on, L, () -> { shown = x; go(RESULT); }).sub = new java.text.SimpleDateFormat("dd.MM.yyyy HH:mm").format(new java.util.Date(x.date)) + " · " + names(x); y += 52; }
+    y += 6; for (int i = 0; i < all.length; i++) { final Match x = all[i]; if (x == null) continue; v.add(m, y, cw, 46, x.title() + " · " + x.name(x.winner()), 15, Look.low, Look.on, L, () -> { shown = x; listed = true; place = v.scroll; go(RESULT); }).sub = new java.text.SimpleDateFormat("dd.MM.yyyy HH:mm").format(new java.util.Date(x.date)) + " · " + names(x); y += 52; }
     v.add(m, y + 6, cw, 42, t("Geçmişi sil", "Delete the history"), 15, Look.high, Look.error, 0, () -> ask(t("Bütün geçmiş silinsin mi?", "Delete the whole history?"), new String[] { t("Vazgeç", "Cancel"), t("Sil", "Delete") }, new Runnable[] { null, () -> { history = new JSONArray(); save("history", null); v.toTop(); } }));
   }
   private void settings(float w, float h) {

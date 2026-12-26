@@ -56,7 +56,7 @@ final class Darts {
       if (two[v] == null || p < c2[v]) { two[v] = value(a) >= value(b) ? new int[] { a, b } : new int[] { b, a }; c2[v] = p; }
     }
     int[][][] t = new int[4][181][];
-    for (int v = 2; v <= 180; v++) {
+    for (int v = 1; v <= 180; v++) {
       int[] b1 = null, b2 = null, b3 = null; double p1 = 0, p2 = 0, p3 = 0;
       for (int i = 0; i < 62; i++) {
         int f = all[i], rest = v - value(f); if (!finishes(f, out) || rest < 0) continue;
@@ -82,4 +82,15 @@ final class Darts {
     return TABLES[out][Math.min(3, left)][rem];
   }
   static int minDarts(int rem, int out) { for (int k = 1; k <= 3; k++) if (route(rem, k, out) != null) return k; return 0; }
+  /** The same before the first double (or treble) of a leg: the fewest darts that open and score exactly this; to finish with it when end is set. 0: not possible. */
+  static int opening(int s, int in, int out, boolean end) {
+    int most = 4; boolean[] value = new boolean[61]; for (int i = 0; i < 62; i++) value[value(any(i))] = true;
+    for (int i = 0; i < 62; i++) {
+      int a = any(i), rest = s - value(a); if (!finishes(a, in) || rest < 0) continue;
+      if (rest == 0) { if (!end || finishes(a, out)) return 1; continue; }
+      for (int j = 0; j < 62; j++) { int b = any(j), last = rest - value(b); if (last < 0 || last > 60 || end && !finishes(b, out)) continue; if (last == 0) most = 2; else if (value[last]) most = Math.min(most, 3); }
+    }
+    return most == 4 ? 0 : most;
+  }
+  private static int any(int i) { return i < 60 ? dart(i / 3 + 1, i % 3 + 1) : dart(25, i - 59); }
 }
