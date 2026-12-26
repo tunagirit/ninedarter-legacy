@@ -163,7 +163,7 @@ public final class Main extends Activity implements Panel.Pages {
       String s = e.getText().toString().trim(); if (s.length() == 0 || playing(s)) return;
       if (k < 0) draft.players.put(person(s, freeHue(), 0)); else try { draft.player(k).put("name", s); } catch (JSONException x) { return; }
       v.refresh();
-    }).show(); e.requestFocus(); // Android 3 starts on a button
+    }).show(); clock.postDelayed(() -> e.requestFocus(), 250); // Android 3 and 4.0 start on a button, once the window is there
   }
   private void level(final int k) {
     final int[] lv = { 1, 3, 5, 7, 9, 11 }; String[] l = new String[6]; Runnable[] r = new Runnable[6];

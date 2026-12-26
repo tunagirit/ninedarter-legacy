@@ -59,8 +59,8 @@ boot() { # starts the phone and installs the app
   sh "logcat -c"; key 82 4
   for i in 1 2; do sh rm /data/local/tmp/a.apk > /dev/null; timeout 200 $A push "$APK" /data/local/tmp/a.apk 2>&1 | tail -1; T=$(timeout 150 $A shell pm install -r /data/local/tmp/a.apk | tr -d '\r'); echo "$T" | tail -3; echo "$T" | grep -q Success && return 0; sleep 15; done; return 1
 }
-shot() { # 4.0 and 4.1: the emulator (screencap is black there), 4.4: screencap, before that the memory of the screen
-  if [ "$I" = 15 ] || [ "$I" = 16 ]; then rm -rf scr; mkdir scr; timeout 30 $A emu screenrecord screenshot "$K/scr" > /dev/null; mv scr/*.png "$O/$N-$1.png"
+shot() { # 2.3, 4.0 and 4.1: the emulator (black from inside the phone), 4.4: screencap, the others: the memory of the screen
+  if [ -n "$I" ] && [ "$I" -le 16 ]; then rm -rf scr; mkdir scr; timeout 30 $A emu screenrecord screenshot "$K/scr" > /dev/null; mv scr/*.png "$O/$N-$1.png"
   elif [ -n "$I" ] && [ "$I" -ge 15 ]; then sh "screencap -p /data/local/tmp/s.png"; timeout 60 $A pull /data/local/tmp/s.png "$O/$N-$1.png" > /dev/null 2>&1
   else sh "cat /dev/graphics/fb0 > /data/local/tmp/fb"; timeout 60 $A pull /data/local/tmp/fb fb.raw > /dev/null 2>&1; [ -s fb.raw ] && { ls -l fb.raw | awk '{print "screen bytes " $5}'; PAN=$(sh cat /sys/class/graphics/fb0/pan | cut -d, -f2) node "$HERE/shot.mjs" fb.raw $W $H "$O/$N-$1.png"; }; fi; pr $1; }
 pr() { echo "@@ $N-$1"; base64 -w 8000 "$O/$N-$1.png"; echo "@@"; } # TEMP
