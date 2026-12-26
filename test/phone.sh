@@ -87,8 +87,8 @@ visit 8 15 7 66; visit 8 15 7 66; shot 4-game                                  #
 key 8 11 9 66; shot 4-bust; sleep 4                                            # 142 of 141
 visit 8 11 8 66; shot 5-leg                                                    # 141: finished with three darts, the bot begins the next leg
 visit 8 15 7 66; visit 8 15 7 66; visit 8 11 8 66; shot 6-result
-key 4; key 66                                                                  # X01 again, with a third player and a finger
-key 20 20 20 21 66; sh input text Ada; sleep 2; [ $N = 2.1 ] && key 66; shot 7-name; key 20 21 23; shot 7-three
+key 4; key 66                                                                  # X01 again, with a third player and a finger (2.1 and 2.3 have a Chinese keyboard: the first enter ends the word)
+key 20 20 20 21 66; sh input text Ada; sleep 2; { [ $N = 2.1 ] || [ $N = 2.3 ]; } && key 66; shot 7-name; key 66; shot 7-three
 swipe; tap legs3; shot 7-legs; tap start; step name; step swipe
 tap hundred; sleep 4; step tap; tap undo; sleep 2; step undone; tap hundred; sleep 4; shot 7-tap
 sh kill $(sh ps | grep $P | awk '{print $2}'); sleep 4; ok "app is closed" "$([ -z "$(sh ps | grep $P)" ] && echo 1)"
