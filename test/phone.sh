@@ -97,7 +97,7 @@ key 4; key 20 20 22 66; key 20 20 66 66; key 66; shot 8-drop; key 66; sleep 2; s
 tap treble n20 double n19 bull; sleep 4; step cricket; shot 9-marks
 key 66; sleep 5; key 66; sleep 5
 key 4; key 20 20 20 20 66; key 20 66; key 20 22 66; shot a-settings            # Turkish and light
-key 4; key 66; sleep 3; shot b-cricket; [ $N = 4.4 ] && { sh settings put system accelerometer_rotation 0; sh settings put system user_rotation 1; sleep 5; shot b-sideways; sh settings put system user_rotation 0; sleep 5; } key 4; key 20 20 20 66; shot c-history; key 20 66; shot d-result; key 4 66
+key 4; key 66; sleep 3; shot b-cricket; [ $N = 4.4 ] && { sh settings put system accelerometer_rotation 0; sh settings put system user_rotation 1; sleep 5; shot b-sideways; sh settings put system user_rotation 0; sleep 5; }; key 4; key 20 20 20 66; shot c-history; key 20 66; shot d-result; key 4 66
 saved
 node "$HERE/saved.mjs" "$O/$N.xml" || R=1
 ok "app is running" "$(sh ps | grep -c $P)"
